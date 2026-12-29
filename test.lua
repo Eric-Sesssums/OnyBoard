@@ -78,10 +78,15 @@ assert(loadfile("OnyBoard/Watch.lua"))("OnyBoard",B)
 local aura
 C_UnitAuras={GetAuraDataByIndex=function() return aura end}
 UIErrorsFrame={AddMessage=noop}
+assert(loadfile("OnyBoard/Network.lua"))("OnyBoard",B)
 assert(loadfile("OnyBoard/Main.lua"))("OnyBoard",B)
 local bus=bus
 bus:OnEvent("PLAYER_LOGIN")
 SlashCmdList.ONYBOARD("")
+local shared=OnyBoardAccount["Test:Alliance"]
+assert(not OnyBoardDB.networkEnabled and not posted)
+button("Enable"):OnClick()
+assert(OnyBoardDB.networkEnabled and not posted)
 local post=button("Plan Ony")
 assert(not post.enabled)
 local pop=objects.OnyBoardHeadPrompt
@@ -104,11 +109,11 @@ assert(posted:find("12:05 AM") and posted:find("OB4"))
 local planMsg=posted
 local function chat(n,s) bus:OnEvent("CHAT_MSG_CHANNEL",s,n,nil,nil,nil,nil,nil,4,"OnyBoard") end
 chat("Eric-Test",posted)
-assert(OnyBoardDB.entries.Eric)
+assert(shared.entries.Eric)
 head=nil quest=7496 bus:OnEvent("QUEST_LOG_UPDATE")
 assert(post.enabled)
 posted=nil chat("Bob","Upcoming Ony drops? [OB1]")
-assert(posted==planMsg)
+assert(not posted)
 quest=nil bus:OnEvent("QUEST_LOG_UPDATE")
 assert(not post.enabled)
 print("PASS")
@@ -129,11 +134,11 @@ assert(B.trend(history,now+650):find("unknown"))
 print("watch pass")
 local pin,bar,opts=objects.OnyBoardMinimapButton,objects.OnyBoardCountdown,objects.OnyBoardOptions
 local cmd=SlashCmdList.ONYBOARD
-OnyBoardDB.entries={}
+for k in pairs(shared.entries) do shared.entries[k]=nil end
 OnyBoardDB.history={}
 posted=nil
 cmd("preview")
-assert(bar.shown and not posted and not next(OnyBoardDB.entries))
+assert(bar.shown and not posted and not next(shared.entries))
 now=now+61 B.refreshWidgets() assert(not bar.shown)
 pin:OnClick("RightButton") assert(opts.shown)
 pin:OnClick("LeftButton") assert(objects.OnyBoardPanel.shown)
@@ -141,7 +146,7 @@ pin:OnDragStart() pin:OnUpdate() pin:OnDragStop()
 assert(math.abs(OnyBoardDB.angle-math.pi/2)<0.01)
 cmd("minimap") assert(not pin.shown)
 cmd("reset") assert(pin.shown and not OnyBoardDB.angle)
-OnyBoardDB.entries.Eric={stamp=now+901,clock="00:05"}
+shared.entries.Eric={stamp=now+901,clock="00:05"}
 B.refreshWidgets() assert(not bar.shown)
 now=now+1 B.refreshWidgets() assert(bar.shown)
 pin:OnEnter() pin:OnLeave()
@@ -150,7 +155,7 @@ yell() B.refreshWidgets() assert(bar.shown)
 print("minimap + countdown PASS")
 
 assert(B.clock(0,0)=="12:00 AM" and B.clock(12,0)=="12:00 PM" and B.clock(23,59)=="11:59 PM")
-local live=OnyBoardDB
+local live=shared
 head=19003 bus:OnEvent("BAG_UPDATE_DELAYED")
 assert(pop.shown)
 button("Choose date and time"):OnClick()
@@ -163,13 +168,8 @@ local msg=B.encode({raid="BWL",revision=now,stamp=math.floor(now/60)*60+1200})
 chat("Jane",msg)
 chat("Jane",planMsg)
 assert(live.entries.Jane and live.entries["Jane [BWL]"])
-local copy={entries={},cancelled={}}
-B.share(live,"Eric","Bob","OnyBoard1")
-print(posted)
-B.cache(copy,"Bob",posted)
-assert(copy.entries.Jane.cached and copy.entries["Jane [BWL]"].cached)
 chat("Jane","BWL cancelled [OB4]")
-B.cache(live,"Eric",posted)
+assert(not B.merge(shared,"Jane","BWL",now+400,now-1,false))
 assert(not live.entries["Jane [BWL]"] and live.entries.Jane)
 assert(B.eligible(true,function(id) return id==19002 and 1 or 0 end,function() return false end,"BWL"))
 assert(B.eligible(false,function(id) return 0 end,function(q) return q==7782 end,"BWL"))
@@ -199,3 +199,77 @@ assert(B.day(now+7*86400):find("Tue"))
 assert(B.time(now+7*86400)=="6:26 PM")
 assert(not button("Post drop").enabled)
 print("year crossing PASS")
+
+-- Same-account migration and isolation
+local acct={}
+local old={entries={Jon={raid="Ony",stamp=now+3600,revision=now-2}},cancelled={}}
+local account=B.account(acct,"West","Alliance","Ada",old)
+assert(account.entries.Jon and old.entries==nil)
+assert(B.account(acct,"West","Alliance","Bea",{})==account)
+assert(not B.account(acct,"East","Alliance","Bea",{}).entries.Jon)
+assert(not B.account(acct,"West","Horde","Bea",{}).entries.Jon)
+assert(not B.merge(account,"Ada","Ony",now+1200,now,false))
+assert(not B.merge(account,"Bea","BWL",0,now,false))
+print("migration and isolation PASS")
+-- Simulate separate clients and a channel used only by user click.
+local tick=100
+function GetTime() return tick end
+local nodes,packets,lastSend={},{},{}
+local function client(n)
+ local s=B.account({},"Realm","Alliance",n,{})
+ local c={s=s,on=true}
+ nodes[n]=c
+ c.net=B.network(s,n,function() return c.on end,function(to,msg)
+  assert(#msg<=232 and tick-(lastSend[n] or 0)>=2 and c.on)
+  lastSend[n]=tick
+  packets[#packets+1]=msg
+  nodes[to].net:receive(n,msg)
+ end)
+ return c
+end
+local a,b,c=client("Alpha"),client("Beta"),client("Charlie")
+local function run(t)
+ for i=1,t do
+  tick=tick+1
+  for _,node in pairs(nodes) do node.net:tick() end
+ end
+end
+local function exchange(src,dst)
+ local tag=tostring(tick)
+ nodes[dst].net:discover(tag)
+ nodes[src].net:answer(dst,tag,3)
+ run(25)
+end
+assert(B.merge(a.s,"Dora","Ony",now+3600,now-10,true))
+assert(B.merge(a.s,"Dora","BWL",now+7200,now-10,true))
+exchange("Alpha","Beta")
+assert(b.s.entries.Dora.cached and b.net.last)
+exchange("Beta","Charlie")
+assert(c.s.entries.Dora.cached and c.s.entries["Dora [BWL]"].cached)
+local num=#packets
+exchange("Alpha","Beta")
+assert(#packets==num+3) -- hello, query and inventory, no data
+assert(B.merge(a.s,"Dora","Ony",now+400*60,now-5,true))
+assert(B.merge(a.s,"Dora","BWL",0,now-2,true))
+exchange("Alpha","Beta")
+exchange("Beta","Charlie")
+assert(c.s.entries.Dora.stamp==now+400*60 and not c.s.entries["Dora [BWL]"])
+assert(not B.merge(c.s,"Dora","BWL",now+3600,now-3,false))
+assert(not B.merge(c.s,"Dora","Ony",now+3600,now+600,false))
+assert(not B.merge(a.s,"A|B","Ony",now+3600,now,false))
+assert(not B.merge(a.s,"Alice","Other",now+3600,now,false))
+local before=#packets
+a.net:receive("Fake","Q 999 1")
+a.net:receive("Beta","D 99 1,0;")
+run(2)
+assert(#packets==before)
+assert(B.merge(a.s,"Dora","Ony",now+60,now,true))
+b.net.nextPoll=tick+1
+b.net.peers.Charlie=nil
+run(20)
+assert(b.s.entries.Dora.stamp==now+60)
+local limit=#packets
+a.on=false b.on=false c.on=false
+run(650)
+assert(#packets==limit and not next(b.net.peers))
+print("multi-hop, deltas, cancellation, throttling, background sync, opt-out PASS")

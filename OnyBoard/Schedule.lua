@@ -160,7 +160,7 @@ function B.createPlanner(db,can,entry,open,submit,connected)
   local t=target()
   local valid=t>now and selected<=anchor+30
   footer:SetText(date("!%a, %b %d, %Y   ",t+off)..B.time(t).." server    /    "..date("%a %I:%M %p local",t))
-  info:SetText(preview and "Preview only. No messages will be sent." or not connected() and "Type /join OnyBoard in chat to enable posting." or not valid and "Choose a future time within 30 days." or scheduled() and "Posting replaces your existing plan." or "Check your selected date and time before posting.")
+  info:SetText(preview and "Preview only. No messages will be sent." or not connected() and "Click Back, then Enable sharing before posting." or not valid and "Choose a future time within 30 days." or scheduled() and "Posting replaces your existing plan." or "Check your selected date and time before posting.")
   post:SetEnabled(not preview and connected() and valid and eligible()~=nil)
  end
  local function show(test,which)

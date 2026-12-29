@@ -1,10 +1,10 @@
 local _,B=...
-local channel,prefix="OnyBoard","OnyBoard1"
-local ask="Upcoming Ony drops? [OB1]"
-local db,me,horde,city,ready,registered
-local page,nextSend,nextAsk,nextReply=1,0,0,0
+local channel,prefix="OnyBoard","OnyBoard5"
+local db,me,horde,city,registered,net,shared
+local page,nextSend,nextAsk=1,0,0
 local function say(s) print("|cffffb555OnyBoard|r  "..s) end
 local function key(n)
+ if type(n)~="string" then return end
  local short,realm=n:match("^([^%-]+)%-(.+)$")
  if realm and realm==GetNormalizedRealmName() then return short end
  return n
@@ -78,7 +78,9 @@ for i=1,3 do log[i]=label(22,472+i*21,"","GameFontHighlightSmall") end
 label(22,557,"Local sightings only. A nearby schedule does not confirm the dropper.","GameFontDisableSmall")
 local server=label(221,22,"")
 button(487,12,34,"X",function() f:Hide() end)
-local status=label(20,61,"")
+local status=label(20,61,"","GameFontHighlightSmall")
+status:SetWidth(277)
+status:SetJustifyH("LEFT")
 local cols={20,130,342,428}
 local lines={}
 for j,title in ipairs({"SERVER","PLAYER","DAY","DUE"}) do
@@ -107,6 +109,8 @@ local feedback=label(20,383,"","GameFontHighlightSmall")
 local function id() return GetChannelName(channel) or 0 end
 local function stamp() return GetServerTime() end
 local join,request,alerts
+local function online() return db and db.networkEnabled and id()>0 end
+local function active() return online() and registered end
 local function draw()
  if not db or not f:IsShown() then return end
  local h,m=GetGameTime()
@@ -129,10 +133,10 @@ local function draw()
    t:SetText(B.time(e.time).."   /   "..(ago<1 and "just now" or ago.."m ago").."   /   "..what.."   /   "..(e.near and "Near plan" or "No matching plan"))
   else t:SetText(i==1 and "No local sightings yet" or "") end
  end
- local online=id()>0
- status:SetText(online and "|cff64e6acOnyBoard channel joined|r" or "Join to share and receive drops")
- join:SetEnabled(not online)
- request:SetEnabled(online and registered)
+ local connected=online()
+ status:SetText(active() and net:status() or (connected and "Peer sync unavailable" or (db.networkEnabled and "Offline  /  Type /join OnyBoard" or "Local only  /  Enable peer sharing")))
+ join:SetText(db.networkEnabled and "Stop" or "Enable")
+ request:SetEnabled(active() and GetTime()>=nextAsk)
  local total=math.max(1,math.ceil(#rows/7))
  page=math.min(total,math.max(1,page))
  pages:SetText(("%d scheduled    /    Page %d of %d"):format(#rows,page,total))
@@ -153,36 +157,63 @@ local function draw()
  gate:SetText("Onyxia: "..(eligible("Ony") or "No head").."     /     Nefarian: "..(eligible("BWL") or "No head"))
  for r,c in pairs(controls) do
   c[1]:SetEnabled(eligible(r)~=nil)
-  c[2]:SetEnabled(online and mine(r)~=nil)
+  c[2]:SetEnabled(connected and mine(r)~=nil)
  end
  alerts:SetText(db.mute and "Alerts: off" or "Alerts: on")
 end
 local function send(text)
- if id()==0 then feedback:SetText("Join the channel first.") return end
+ if not online() then feedback:SetText("Join the channel first.") return end
  if GetTime()<nextSend then feedback:SetText("Wait a few seconds and try again.") return end
  local fn=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
- local ok=pcall(fn,text,"CHANNEL",nil,id())
- if not ok then feedback:SetText("Chat blocked. Check channel access.") return end
+ local ok,result=pcall(fn,text,"CHANNEL",nil,id())
+ if not ok or result==false then feedback:SetText("Chat blocked. Check channel access.") return end
  nextSend=GetTime()+4
  feedback:SetText("Sent request. Check chat for errors and the board for your entry.")
+ return true
 end
-join=button(302,55,80,"Join",function()
- local fn=C_ChatInfo and C_ChatInfo.JoinPermanentChannel or JoinPermanentChannel
- if fn then pcall(fn,channel,nil,DEFAULT_CHAT_FRAME:GetID(),true) end
- feedback:SetText("If still disconnected, type /join OnyBoard in chat.")
+join=button(302,55,80,"Enable",function()
+ if db.networkEnabled then
+  db.networkEnabled=false
+  net:stop()
+  feedback:SetText("Sharing off. Type /leave OnyBoard to leave the chat channel.")
+ else
+  db.networkEnabled=true
+  if id()==0 then
+   local fn=C_ChatInfo and C_ChatInfo.JoinPermanentChannel or JoinPermanentChannel
+   if fn then pcall(fn,channel,nil,DEFAULT_CHAT_FRAME:GetID(),true) end
+  end
+  feedback:SetText("Click Find peers to announce a sync request. If needed, /join OnyBoard.")
+ end
+ draw()
 end)
-request=button(386,55,135,"Request drops",function()
- if GetTime()<nextAsk then feedback:SetText("Requests are limited to once per minute.") return end
- nextAsk=GetTime()+60
- send(ask)
+request=button(386,55,135,"Find peers",function()
+ if GetTime()<nextAsk or not active() then return end
+ local tag=tostring(math.random(100000,999999))
+ if send("OnyBoard schedule sync requested [OB5 "..tag.."]") then
+  nextAsk=GetTime()+60
+  net:discover(tag)
+  feedback:SetText("Looking for other v0.5 users. Check peer count in 15 seconds.")
+  draw()
+ end
 end)
+local function hint(b,title,body)
+ b:SetScript("OnEnter",function(self)
+  GameTooltip:SetOwner(self,"ANCHOR_TOP")
+  GameTooltip:SetText(title)
+  GameTooltip:AddLine(body,1,1,1,true)
+  GameTooltip:Show()
+ end)
+ b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+end
+hint(join,"Optional schedule sharing","Enable joins OnyBoard and exchanges schedule updates via addon whispers. Stop pauses sharing on this character. Use /leave OnyBoard to leave chat.")
+hint(request,"Find peers","Posts one visible request in OnyBoard. Connected peers can exchange updates in the background. The count is recent contacts, not a realm population.")
 button(397,266,60,"Prev",function() page=page-1 draw() end)
 button(460,266,61,"Next",function() page=page+1 draw() end)
 for i,r in ipairs({"Ony","BWL"}) do
  local x=18+260*(i-1)
  local action=button(x,338,134,"Plan "..r,function() planner(false,r) end)
  local cancel=button(x+137,338,115,"Cancel "..r,function()
-  if mine(r) then send(r=="Ony" and "Ony cancelled [OB1]" or "BWL cancelled [OB4]") end
+  if mine(r) then send(r.." cancelled [OB5 "..stamp().."]") end
  end)
  controls[r]={action,cancel}
 end
@@ -206,15 +237,22 @@ local events=CreateFrame("Frame")
 for _,event in ipairs({"PLAYER_LOGIN","PLAYER_REGEN_ENABLED","BAG_UPDATE_DELAYED","QUEST_LOG_UPDATE","CHAT_MSG_CHANNEL","CHAT_MSG_ADDON","QUEST_TURNED_IN"}) do events:RegisterEvent(event) end
 events:SetScript("OnEvent",function(_,ev,...)
  if ev=="PLAYER_LOGIN" then
-  OnyBoardDB=OnyBoardDB or {entries={}}
-  db=OnyBoardDB
-  db.history=db.history or {}
-  for _,e in pairs(db.entries) do if not e.raid then e.raid="Ony" e.revision=math.min(stamp(),e.stamp) end end
+  OnyBoardDB=OnyBoardDB or {}
+  OnyBoardAccount=OnyBoardAccount or {}
   me=UnitName("player")
-  horde=UnitFactionGroup("player")=="Horde"
+  local faction=UnitFactionGroup("player")
+  horde=faction=="Horde"
+  shared=B.account(OnyBoardAccount,GetNormalizedRealmName(),faction,me,OnyBoardDB)
+  db=setmetatable({entries=shared.entries,cancelled=shared.cancelled},{__index=OnyBoardDB,__newindex=OnyBoardDB})
+  db.history=db.history or {}
   city=horde and "Orgrimmar" or "Stormwind"
   registered=C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.RegisterAddonMessagePrefix(prefix)
-  say("/onyboard opens the schedule. Join the OnyBoard channel to share.")
+  net=B.network(shared,me,active,function(target,packet)
+   pcall(C_ChatInfo.SendAddonMessage,prefix,packet,"WHISPER",target)
+  end)
+  say("/onyb opens OnyBoard. Enable sharing and click Find peers to sync.")
+  C_Timer.NewTicker(1,function() net:tick() end)
+  C_Timer.NewTicker(600,function() B.cleanup(shared,stamp()) end)
   B.watcher=B.watch(db,horde,alert,draw)
   B.startWidgets(db,f,draw)
   db.cancelled=db.cancelled or {}
@@ -222,7 +260,7 @@ events:SetScript("OnEvent",function(_,ev,...)
   planner,promptCheck,simulate=B.createPlanner(db,eligible,mine,function() f:Show() draw() end,function(e)
    e.revision=stamp()
    send(B.encode(e))
-  end,function() return id()>0 end)
+  end,online)
   check()
   C_Timer.NewTicker(2,function() B.list(db.entries,stamp(),notify) draw() end)
   return
@@ -236,39 +274,40 @@ events:SetScript("OnEvent",function(_,ev,...)
   return
  end
  if ev=="PLAYER_REGEN_ENABLED" or ev=="BAG_UPDATE_DELAYED" or ev=="QUEST_LOG_UPDATE" then check() return end
+ if not online() then return end
  local msg,sender,kind,from=...
- if ev=="CHAT_MSG_CHANNEL" then
-  local base=select(9,...)
-  if not base or base:lower()~=channel:lower() then return end
-  if msg==ask and sender then
-   if registered and key(sender)~=me and GetTime()>=nextReply then
-    nextReply=GetTime()+8
-    for _,r in ipairs({"Ony","BWL"}) do
-     local e=mine(r)
-     if e and e.stamp>stamp() and eligible(r) then
-      C_ChatInfo.SendAddonMessage(prefix,B.encode(e),"WHISPER",sender)
-     end
-    end
-    B.share(db,me,sender,prefix)
-   end
-   return
-  end
- else
-  if msg~=prefix or kind~="WHISPER" or id()==0 or nextAsk==0 or GetTime()>nextAsk-45 then return end
-  msg,sender=sender,from
-  if msg:match("^CACHE ") and nextAsk>0 then B.cache(db,me,msg) draw() return end
-  if not msg:match("^Ony at ") and not msg:match("^BWL at ") then return end
+ if ev=="CHAT_MSG_ADDON" then
+  if active() and msg==prefix and kind=="WHISPER" then net:receive(key(from),sender) end
+  return
  end
- if not sender or not sender:match("^[^%s|]+$") then return end
+ local base=select(9,...)
+ if not base or base:lower()~=channel:lower() then return end
  local name=key(sender)
- local h,m=GetGameTime()
- local slot=B.slot(name,msg:match("^(%a+)"))
- local cancelled=msg=="Ony cancelled [OB1]" or msg=="BWL cancelled [OB4]"
- if cancelled then db.cancelled[slot]=stamp() end
- B.receive(db.entries,name,msg,h,m,stamp())
- if name==me and ev=="CHAT_MSG_CHANNEL" then
-  if cancelled then feedback:SetText("Your drop was cancelled.")
-  elseif db.entries[slot] and B.encode(db.entries[slot])==msg then feedback:SetText("Posted to OnyBoard.") end
+ if not name or name:find("[%p%s%c%d]") then return end
+ local tag=msg:match("^OnyBoard schedule sync requested %[OB5 (%d+)%]$")
+ if tag then
+  local population
+  if GetNumChannelMembers then
+   local ok,n=pcall(GetNumChannelMembers,id())
+   if ok and type(n)=="number" then population=n end
+  end
+  net:answer(name,tag,population)
+  return
+ end
+ local r,v=msg:match("^(%a+) cancelled %[OB5 (%d+)%]$")
+ if msg=="Ony cancelled [OB1]" then r,v="Ony",stamp() end
+ if msg=="BWL cancelled [OB4]" then r,v="BWL",stamp() end
+ if r then
+  if B.merge(shared,name,r,0,tonumber(v),true) and name==me then feedback:SetText("Your drop was cancelled.") end
+ else
+  local tmp={}
+  local h,m=GetGameTime()
+  B.receive(tmp,name,msg,h,m,stamp())
+  for _,e in pairs(tmp) do
+   if B.merge(shared,name,e.raid or "Ony",e.stamp,e.revision or stamp(),true) and name==me then
+    feedback:SetText("Posted to OnyBoard.")
+   end
+  end
  end
  draw()
 end)

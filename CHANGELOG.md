@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 beta
+
+- Opt in per character and use Find peers to discover other users. Stop clears queued traffic.
+- Share scheduled drops across characters on the same realm and faction.
+- Relay updates and cancellations through other peers, including when the poster is offline.
+- Compare revisions before requesting data. Space out replies and limit network traffic.
+- Show recent peer count, last sync and next check. Public posts require clicks.
+
 ## 0.4.0 beta
 
 - Added combat-aware head prompts and separate Onyxia and Nefarian schedules.

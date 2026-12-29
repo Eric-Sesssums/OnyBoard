@@ -65,31 +65,3 @@ function B.list(db,now,notify)
  return rows
 end
 
--- One-hop replies only. Never forward secondhand entries or replace direct reports.
-function B.share(db,me,target,prefix)
- local now=GetServerTime()
- local batch="CACHE "
- for _,row in ipairs(B.list(db.entries,now)) do
-  local e=row.event
-  local player=row.name:gsub(" %[BWL%]$","")
-  if not e.cached and e.revision and player~=me and e.stamp>now then
-   local part=("%s,%s,%d,%d;"):format(player,e.raid,e.stamp,e.revision)
-   if #batch+#part>230 then break end
-   batch=batch..part
-  end
- end
- if #batch>6 then C_ChatInfo.SendAddonMessage(prefix,batch,"WHISPER",target) end
-end
-function B.cache(db,me,msg)
- local now=GetServerTime()
- for player,r,t,rev in msg:gmatch("([^,; %c|]+),(%a+),(%d+),(%d+);") do
-  t,rev=tonumber(t),tonumber(rev)
-  local key=B.slot(player,r)
-  local old=db.entries[key]
-  if (r=="Ony" or r=="BWL") and #player<=50 and player~=me and
-    t>now and t<=now+31*86400 and t%60==0 and rev>now-31*86400 and rev<=now
-    and rev>(db.cancelled[key] or 0) and (not old or (old.cached and old.revision<rev)) then
-   db.entries[key]={stamp=t,clock=B.time(t),revision=rev,raid=r,cached=true}
-  end
- end
-end
