@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: OnyBoard
-## Notes: Schedule Onyxia head turn-ins and watch local buff activity. /onyboard
-## Version: 0.3.0
+## Notes: Schedule Onyxia and Nefarian turn-ins and watch local buff activity. /onyboard
+## Version: 0.4.0
 ## SavedVariablesPerCharacter: OnyBoardDB
 Board.lua
 Watch.lua
 Widgets.lua
+Schedule.lua
 Main.lua

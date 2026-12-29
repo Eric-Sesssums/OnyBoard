@@ -1,60 +1,30 @@
-ONYBOARD 0.3.0  |  WoW Forever 1.60.1  |  beta
+# OnyBoard
 
-Exit WoW. Extract the OnyBoard folder into your Forever client's Interface/AddOns.
-Check that Interface/AddOns/OnyBoard/OnyBoard.toc exists without an extra folder.
-Enable OnyBoard on the character screen. Open with /onyboard or /onyb.
-Drag the panel to move it. Escape closes it.
+**0.4.0 beta · WoW Forever 1.60.1**
 
-1. Each player clicks Join or types /join OnyBoard. This is a normal chat
-   channel. Click Request drops for replies from online owners. The request,
-   posts and cancellations are visible in that channel. No guild is required.
-2. Carry the faction's Head of Onyxia in your bags (bank excluded) or have
-   Celebrating Good Times / For All To See active. The addon prompts in chat.
-   Enter 24-hour SERVER time, then Post / update.
-   Example: 18:30. Earlier times mean tomorrow. One slot per character.
-   Post the intended buff time. The addon never turns in quests for you.
-3. Check the board for your entry after posting. Post again to change the time.
-   Click Cancel mine if plans change or you turn in early. Alerts are local
-   at 15, 5 and 1 minute and at the scheduled time. Toggle with Alerts.
-   Remove expired listings automatically one minute after the planned time.
-4. To stop sharing, cancel first and type /leave OnyBoard.
+Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
-Scope: same faction and channel on your realm, subject to WoW channel limits.
-No central server. Each character saves its own schedule. Offline players may
-miss edits and cancellations. Request drops asks online owners for their own
-current plans via addon whispers. It cannot recover offline owners' posts.
-One shared schedule. Buff availability may vary by layer.
-Ownership checks are local. Manual channel messages can imitate posts.
-All times are plans, never guarantees. Only schedule a turn-in you can make.
-Tested with simulated game APIs. Live chat and UI behavior need in-game testing.
+## Try it without a head
 
-Two-player check: join on both characters. A carrier posts a time 6 minutes
-ahead. Both should see the entry and a 5-minute reminder. Change time and
-repost. Verify one updated row, then cancel and check both boards.
+- /onyb prompt previews finding the Head of Onyxia.
+- /onyb prompt bwl previews finding the Head of Nefarian.
+- Choose date and time opens the planner. Preview mode disables Post drop.
+- /onyb plan and /onyb bwl open the corresponding calendar previews directly.
+- /onyb preview shows a local countdown for 60 seconds unless a live event takes priority.
 
-UPGRADE
-Exit WoW and replace the old OnyBoard folder. Everyone should use 0.3.0.
-The schedule can read older posts, but 0.1.0 clients cannot display new posts.
-The +5m and +15m buttons fill in a time. Click Post to share it.
+## Schedule a real drop
 
-LOCAL WATCH
-Runs with the window closed. It listens for English Mattingly yells and
-Onyxia mentions from Saurfang. It also watches for gaining or refreshing
-Rallying Cry. A yell means a buff may be coming. The buff alone cannot
-identify the boss and a restored buff may also register. Events within
-90 seconds are grouped. No matching plan means no entry within one minute
-in your local schedule. Missed chat and other layers can cause gaps.
-These observations stay local. No automated public chat or /who polling.
-After four recent Ony announcements, the board uses the median interval
-over the last two hours (up to 20 records) to estimate the next time.
-This is a historical guess only. It expires once the interval passes.
-The addon cannot predict a player's decision to turn in a head.
+1. Open /onyboard or /onyb and click Join, or type /join OnyBoard. Request drops asks online players for upcoming plans.
+2. Carry a head in your bags or have its qualifying follow-up quest. After combat, a prompt asks when you plan to drop it. Decide later dismisses the prompt. Use Plan Ony or Plan BWL to return. The addon never turns in a quest.
+3. Select a day up to 30 days ahead. Scroll over the hour or minute, or use + and -. Click AM or PM to switch. +5 min and +15 min count from now. Check the realm and local times and click Post drop. The timestamp counts down to one instant. Verify the time across daylight saving changes.
+4. Check the board for your entry. Reposting replaces your plan for that boss. Cancel Ony and Cancel BWL work independently. Cancel early turn-ins manually. Allow a few seconds between posts.
 
-## Minimap and countdown
+## Minimap
 
-- Left-click the dragon clock for the board. Right-click for settings. Drag it around the minimap.
-- Hover for the next plan and last local Rallying Cry. The icon glows for the final five minutes.
-- The movable countdown appears in the final 15 minutes. A local Ony announcement has priority over the schedule.
-- /onyb settings opens options even if the button is hidden. /onyb minimap toggles the button.
-- /onyb preview shows a local 60-second demo when no live countdown is active. Nothing is posted.
-- /onyb reset restores positions and shows the button. Display preferences are saved per character.
+Left-click the dragon clock to open the board. Right-click for settings. Drag to move. Hover for the next plan and recent buff. The movable timer appears 15 minutes before a plan. The icon glows for the last five minutes. Alerts run at 15, 5 and 1 minute and at the scheduled time. Use /onyb settings, /onyb minimap or /onyb reset to manage display preferences.
+
+## Sharing and limits
+
+Posts, cancellations and requests use the public OnyBoard chat channel. Requests can trigger addon whispers containing the owner's plans and a limited batch of other direct observations. An asterisk means a secondhand plan. Replies are rate-limited. There is no central archive. Offline users can miss edits or cancellations. Head checks are local and plans cannot be independently verified. To disconnect, cancel your plans and type /leave OnyBoard.
+
+Local Watch listens for English NPC announcements and Rallying Cry gains. The buff by itself cannot identify the boss. Estimates use recent local Ony intervals. Timing and layer coverage are never guaranteed. Nefarian support uses known item and follow-up IDs. Live BWL dialogue and quest behavior remain unverified. Tested with simulated WoW APIs only.

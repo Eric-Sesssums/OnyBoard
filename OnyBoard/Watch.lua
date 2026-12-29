@@ -15,10 +15,10 @@ local function aura()
  end
  return 0
 end
-function B.signal(db,now,kind)
+function B.signal(db,now,kind,raid)
  local history=db.history
  local last=history[1]
- if last and now-last.time<90 then
+ if last and now-last.time<90 and (not raid or not last.raid or raid==last.raid) then
   if last[kind] then return end
  else
   local h,m=GetGameTime()
@@ -28,22 +28,23 @@ function B.signal(db,now,kind)
   table.insert(history,1,last)
   history[21]=nil
  end
+ if raid then last.raid=raid end
  last[kind]=true
  if kind=="buff" then return "Rallying Cry received!" end
- if not last.buff then return "Onyxia announced! Buff likely soon." end
+ if not last.buff then return (raid or "Ony").." announced! Buff likely soon." end
 end
 function B.trend(history,now)
  local gaps={}
  for i=1,#history-1 do
   local a,b=history[i],history[i+1]
   if now-b.time>7200 then break end
-  if a.yell and b.yell then gaps[#gaps+1]=a.time-b.time end
+  if a.yell and b.yell and a.raid~="BWL" and b.raid~="BWL" then gaps[#gaps+1]=a.time-b.time end
  end
  if #gaps<3 then return "Trend needs 4 recent Ony announcements" end
  table.sort(gaps)
  local mid=(gaps[math.ceil(#gaps/2)]+gaps[math.floor(#gaps/2)+1])/2
  local last
- for _,e in ipairs(history) do if e.yell then last=e break end end
+ for _,e in ipairs(history) do if e.yell and e.raid~="BWL" then last=e break end end
  local remaining=math.ceil((last.time+mid-now)/60)
  local s=("Typical gap %.0fm"):format(mid/60)
  if remaining<=0 then return s.."   /   Next unknown" end
@@ -57,7 +58,7 @@ function B.watch(db,horde,alert,draw)
   if ev=="UNIT_AURA" then w:RegisterUnitEvent(ev,"player") else w:RegisterEvent(ev) end
  end
  w:SetScript("OnEvent",function(_,ev,msg,npc)
-  local kind
+  local kind,raid
   if ev=="PLAYER_ENTERING_WORLD" then previous=aura() quiet=GetTime()+4 return end
   if ev=="UNIT_AURA" then
    local current=aura()
@@ -65,13 +66,15 @@ function B.watch(db,horde,alert,draw)
    previous=current
   elseif msg and npc then
    local speaker=npc:lower()
-   if (not horde and speaker:find("mattingly",1,true)) or
+   if msg:lower():find("nefarian",1,true) and (speaker:find("runthak",1,true) or speaker:find("field marshal",1,true) or speaker:find("saurfang",1,true) or speaker:find("mattingly",1,true)) then
+    kind,raid="yell","BWL"
+   elseif (not horde and speaker:find("mattingly",1,true)) or
      (msg:lower():find("onyxia",1,true) and (speaker:find("saurfang",1,true))) then
-    kind="yell"
+    kind,raid="yell","Ony"
    end
   end
   if kind then
-   local message=B.signal(db,GetServerTime(),kind)
+   local message=B.signal(db,GetServerTime(),kind,raid)
    if message then alert(message) draw() end
   end
  end)

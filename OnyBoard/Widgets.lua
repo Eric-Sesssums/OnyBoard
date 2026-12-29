@@ -18,6 +18,7 @@ local function label(parent,x,y,font)
 end
 local function duration(s)
  if s<=0 then return "Due now" end
+ if s>=86400 then return ("%dd %dh"):format(math.floor(s/86400),math.floor(s/3600)%24) end
  if s>=3600 then return ("%dh %02dm"):format(math.floor(s/3600),math.floor(s/60)%60) end
  return ("%02d:%02d"):format(math.floor(s/60),s%60)
 end
@@ -144,12 +145,12 @@ function B.startWidgets(db,board,draw)
   GameTooltip:SetOwner(pin,"ANCHOR_LEFT")
   GameTooltip:SetText("OnyBoard",1,.78,.28)
   if row then
-   GameTooltip:AddLine("Next: "..row.event.clock.." server   "..duration(row.event.stamp-now),1,1,1)
+   GameTooltip:AddLine("Next: "..B.day(row.event.stamp).." "..B.time(row.event.stamp).." server   "..duration(row.event.stamp-now),1,1,1)
    GameTooltip:AddLine("Player: "..row.name,1,.8,.45)
   else GameTooltip:AddLine("No planned drops",1,1,1) end
   local seen
   for _,e in ipairs(db.history) do if e.buff then seen=e break end end
-  GameTooltip:AddLine(seen and ("Last Rallying Cry: "..seen.clock.." ("..math.floor((now-seen.time)/60).."m ago)") or "No buff recorded yet",.5,1,.75)
+  GameTooltip:AddLine(seen and ("Last Rallying Cry: "..B.time(seen.time).." ("..math.floor((now-seen.time)/60).."m ago)") or "No buff recorded yet",.5,1,.75)
   GameTooltip:AddLine("Left: board   Right: settings   Drag: move",.85,.85,.85)
   GameTooltip:Show()
  end
@@ -169,12 +170,12 @@ function B.startWidgets(db,board,draw)
   if glow then halo:SetAlpha(now%2==0 and 1 or .56) end
   local show=false
   if incoming then
-   top:SetText("Onyxia announced")
+   top:SetText((last.raid or "Ony").." announced")
    sub:SetText("Local yell  /  Buff likely soon")
    show=true
   elseif left and left<=900 then
-   top:SetText("Ony   "..duration(left))
-   sub:SetText(best.event.clock.." server  /  "..best.name)
+   top:SetText((best.event.raid or "Ony").."   "..duration(left))
+   sub:SetText(B.time(best.event.stamp).." server  /  "..best.name)
    show=true
   elseif preview>now then
    top:SetText("Preview   "..duration(preview-now))

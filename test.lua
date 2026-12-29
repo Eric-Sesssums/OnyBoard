@@ -1,0 +1,201 @@
+local B={}
+date=os.date
+local combat=false
+function InCombatLockdown() return combat end
+assert(loadfile("OnyBoard/Schedule.lua"))("OnyBoard",B)
+assert(loadfile("OnyBoard/Board.lua"))("OnyBoard",B)
+local now=1800000000
+local e=B.plan("00:05",23,50,now)
+assert(e.stamp==now+900 and e.tomorrow)
+assert(not B.plan("25:11",23,50,now))
+assert(not B.plan("12:61",23,50,now))
+local d={}
+local function recv(n,s) B.receive(d,n,s,23,50,now) end
+recv("Eric",B.encode(e))
+recv("Jane",B.encode(e))
+assert(#B.list(d,now)==2)
+recv("Jane","Ony cancelled [OB1]")
+assert(d.Eric and not d.Jane)
+local log={}
+for _,t in ipairs({0,1,600,840,900,960}) do
+ B.list(d,now+t,function(n,r,left) table.insert(log,left) end)
+end
+assert(table.concat(log,",")=="15,5,1,0" and not next(d))
+local frames,fields={},{}
+local function noop() end
+function CreateFrame(kind)
+ local t=setmetatable({},{__index=function() return noop end})
+ function t:SetText(x) self.text=x end
+ function t:GetText() return self.text end
+ function t:IsShown() return true end
+ function t:SetScript(k,v) self[k]=v end
+ function t:CreateTexture() return setmetatable({},{__index=function() return noop end}) end
+ function t:CreateFontString() return CreateFrame("text") end
+ function t:SetEnabled(v) self.enabled=v end
+ if kind=="Button" then frames[t]=true elseif kind=="EditBox" then table.insert(fields,t) elseif kind=="Frame" then bus=t end
+ return t
+end
+function button(s) for b in pairs(frames) do if b.text==s then return b end end error(s) end
+UISpecialFrames={} SlashCmdList={}
+C_Timer={NewTicker=noop}
+local head,quest,posted
+local objects={}
+local base=CreateFrame
+function CreateFrame(kind,name,...)
+ local t=base(kind,name,...)
+ if name then objects[name]=t end
+ t.shown=true
+ function t:Show() self.shown=true end
+ function t:Hide() self.shown=false end
+ function t:IsShown() return self.shown end
+ function t:SetShown(v) self.shown=v end
+ function t:GetCenter() return 10,10 end
+ function t:GetWidth() return 140 end
+ function t:GetHeight() return 140 end
+ function t:GetFrameLevel() return 1 end
+ function t:GetEffectiveScale() return 1 end
+ function t:CreateTexture() return CreateFrame("texture") end
+ return t
+end
+Minimap=CreateFrame("map")
+UIParent=CreateFrame("screen")
+GameTooltip=CreateFrame("tooltip")
+function GameTooltip:IsOwned(p) return self.owner==p end
+function GameTooltip:SetOwner(p) self.owner=p end
+function GetCursorPosition() return 10,80 end
+assert(loadfile("OnyBoard/Widgets.lua"))("OnyBoard",B)
+C_ChatInfo={RegisterAddonMessagePrefix=function() return true end,SendChatMessage=function(s) posted=s end,SendAddonMessage=function(p,s,c,n) assert(n=="Bob" and c=="WHISPER") posted=s end}
+C_Item={GetItemCount=function(id) return head==id and 1 or 0 end}
+C_QuestLog={IsOnQuest=function(id) return id==quest end}
+function GetTime() return 100 end
+function GetServerTime() return now end
+function GetGameTime() return 23,50 end
+function UnitName() return "Eric" end
+function UnitFactionGroup() return "Alliance" end
+function GetChannelName() return 4 end
+function GetNormalizedRealmName() return "Test" end
+assert(loadfile("OnyBoard/Watch.lua"))("OnyBoard",B)
+local aura
+C_UnitAuras={GetAuraDataByIndex=function() return aura end}
+UIErrorsFrame={AddMessage=noop}
+assert(loadfile("OnyBoard/Main.lua"))("OnyBoard",B)
+local bus=bus
+bus:OnEvent("PLAYER_LOGIN")
+SlashCmdList.ONYBOARD("")
+local post=button("Plan Ony")
+assert(not post.enabled)
+local pop=objects.OnyBoardHeadPrompt
+local plan=objects.OnyBoardPlanner
+assert(not pop.shown)
+combat=true
+head=18423 bus:OnEvent("BAG_UPDATE_DELAYED")
+assert(not pop.shown)
+combat=false bus:OnEvent("PLAYER_REGEN_ENABLED")
+assert(pop.shown and post.enabled)
+button("Decide later"):OnClick()
+bus:OnEvent("BAG_UPDATE_DELAYED")
+assert(not pop.shown)
+post:OnClick()
+assert(plan.shown and not posted)
+button("+7 days"):OnClick()
+button("Post drop"):OnClick()
+print(posted)
+assert(posted:find("12:05 AM") and posted:find("OB4"))
+local planMsg=posted
+local function chat(n,s) bus:OnEvent("CHAT_MSG_CHANNEL",s,n,nil,nil,nil,nil,nil,4,"OnyBoard") end
+chat("Eric-Test",posted)
+assert(OnyBoardDB.entries.Eric)
+head=nil quest=7496 bus:OnEvent("QUEST_LOG_UPDATE")
+assert(post.enabled)
+posted=nil chat("Bob","Upcoming Ony drops? [OB1]")
+assert(posted==planMsg)
+quest=nil bus:OnEvent("QUEST_LOG_UPDATE")
+assert(not post.enabled)
+print("PASS")
+local w=B.watcher
+function GetTime() return 110 end
+local function yell() w:OnEvent("CHAT_MSG_MONSTER_YELL","Onyxia","Major Mattingly") end
+local history=OnyBoardDB.history
+w:OnEvent("CHAT_MSG_MONSTER_YELL","Onyxia","Random")
+assert(#history==0)
+yell() yell()
+assert(#history==1 and not history[1].near)
+aura={spellId=22888,expirationTime=8000}
+w:OnEvent("UNIT_AURA","player")
+assert(history[1].buff and #history==1)
+for i=1,3 do now=now+600 yell() end
+assert(B.trend(history,now):find("~10m"))
+assert(B.trend(history,now+650):find("unknown"))
+print("watch pass")
+local pin,bar,opts=objects.OnyBoardMinimapButton,objects.OnyBoardCountdown,objects.OnyBoardOptions
+local cmd=SlashCmdList.ONYBOARD
+OnyBoardDB.entries={}
+OnyBoardDB.history={}
+posted=nil
+cmd("preview")
+assert(bar.shown and not posted and not next(OnyBoardDB.entries))
+now=now+61 B.refreshWidgets() assert(not bar.shown)
+pin:OnClick("RightButton") assert(opts.shown)
+pin:OnClick("LeftButton") assert(objects.OnyBoardPanel.shown)
+pin:OnDragStart() pin:OnUpdate() pin:OnDragStop()
+assert(math.abs(OnyBoardDB.angle-math.pi/2)<0.01)
+cmd("minimap") assert(not pin.shown)
+cmd("reset") assert(pin.shown and not OnyBoardDB.angle)
+OnyBoardDB.entries.Eric={stamp=now+901,clock="00:05"}
+B.refreshWidgets() assert(not bar.shown)
+now=now+1 B.refreshWidgets() assert(bar.shown)
+pin:OnEnter() pin:OnLeave()
+now=now+960 B.refreshWidgets() assert(not bar.shown)
+yell() B.refreshWidgets() assert(bar.shown)
+print("minimap + countdown PASS")
+
+assert(B.clock(0,0)=="12:00 AM" and B.clock(12,0)=="12:00 PM" and B.clock(23,59)=="11:59 PM")
+local live=OnyBoardDB
+head=19003 bus:OnEvent("BAG_UPDATE_DELAYED")
+assert(pop.shown)
+button("Choose date and time"):OnClick()
+assert(plan.shown)
+button("AM"):OnClick()
+
+button("Post drop"):OnClick()
+-- the earlier send may be throttled in the same simulated client frame
+local msg=B.encode({raid="BWL",revision=now,stamp=math.floor(now/60)*60+1200})
+chat("Jane",msg)
+chat("Jane",planMsg)
+assert(live.entries.Jane and live.entries["Jane [BWL]"])
+local copy={entries={},cancelled={}}
+B.share(live,"Eric","Bob","OnyBoard1")
+print(posted)
+B.cache(copy,"Bob",posted)
+assert(copy.entries.Jane.cached and copy.entries["Jane [BWL]"].cached)
+chat("Jane","BWL cancelled [OB4]")
+B.cache(live,"Eric",posted)
+assert(not live.entries["Jane [BWL]"] and live.entries.Jane)
+assert(B.eligible(true,function(id) return id==19002 and 1 or 0 end,function() return false end,"BWL"))
+assert(B.eligible(false,function(id) return 0 end,function(q) return q==7782 end,"BWL"))
+assert(B.eligible(true,function(id) return 0 end,function(q) return q==7784 end,"BWL"))
+posted=nil
+cmd("bwl")
+assert(plan.shown and not button("Post drop").enabled)
+button("Post drop"):OnClick()
+assert(not posted)
+print("dual heads, AM/PM, preview, cache, cancellations PASS")
+cmd("prompt bwl")
+assert(pop.shown and not plan.shown)
+button("Choose date and time"):OnClick()
+assert(plan.shown and not button("Post drop").enabled)
+button("05"):OnMouseWheel(1)
+assert(button("06"))
+button("Post drop"):OnClick()
+assert(not posted)
+print("safe demo and wheel PASS")
+now=os.time({year=2026,month=12,day=29,hour=18,min=26,sec=0})
+function GetGameTime() return 18,26 end
+C_DateAndTime={GetCurrentCalendarTime=function() return {monthDay=29,month=12} end}
+cmd("plan")
+button("+7 days"):OnClick()
+assert(button("|cff77ffad[5]|r").enabled)
+assert(B.day(now+7*86400):find("Tue"))
+assert(B.time(now+7*86400)=="6:26 PM")
+assert(not button("Post drop").enabled)
+print("year crossing PASS")
