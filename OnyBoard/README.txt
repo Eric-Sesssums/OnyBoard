@@ -1,4 +1,4 @@
-ONYBOARD 0.2.0  |  WoW Forever 1.60.1  |  beta
+ONYBOARD 0.3.0  |  WoW Forever 1.60.1  |  beta
 
 Exit WoW. Extract the OnyBoard folder into your Forever client's Interface/AddOns.
 Check that Interface/AddOns/OnyBoard/OnyBoard.toc exists without an extra folder.
@@ -33,8 +33,8 @@ ahead. Both should see the entry and a 5-minute reminder. Change time and
 repost. Verify one updated row, then cancel and check both boards.
 
 UPGRADE
-Exit WoW and replace the old OnyBoard folder. Everyone should use 0.2.0.
-The schedule can read older posts, but old clients cannot display new posts.
+Exit WoW and replace the old OnyBoard folder. Everyone should use 0.3.0.
+The schedule can read older posts, but 0.1.0 clients cannot display new posts.
 The +5m and +15m buttons fill in a time. Click Post to share it.
 
 LOCAL WATCH
@@ -49,3 +49,12 @@ After four recent Ony announcements, the board uses the median interval
 over the last two hours (up to 20 records) to estimate the next time.
 This is a historical guess only. It expires once the interval passes.
 The addon cannot predict a player's decision to turn in a head.
+
+## Minimap and countdown
+
+- Left-click the dragon clock for the board. Right-click for settings. Drag it around the minimap.
+- Hover for the next plan and last local Rallying Cry. The icon glows for the final five minutes.
+- The movable countdown appears in the final 15 minutes. A local Ony announcement has priority over the schedule.
+- /onyb settings opens options even if the button is hidden. /onyb minimap toggles the button.
+- /onyb preview shows a local 60-second demo when no live countdown is active. Nothing is posted.
+- /onyb reset restores positions and shows the button. Display preferences are saved per character.

@@ -62,7 +62,7 @@ local function strip(y,height,r,g,b)
 end
 strip(9,40,.31,.065,.035)
 local icon=f:CreateTexture(nil,"OVERLAY")
-icon:SetTexture("Interface/Icons/INV_Misc_Head_Dragon_01")
+icon:SetTexture("Interface/AddOns/OnyBoard/Emblem")
 icon:SetSize(32,32)
 icon:SetPoint("TOPLEFT",16,-13)
 label(56,20,"Onyxia Drops","GameFontNormalLarge")
@@ -208,6 +208,7 @@ events:SetScript("OnEvent",function(_,ev,...)
   registered=C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.RegisterAddonMessagePrefix(prefix)
   say("/onyboard opens the schedule. Join the OnyBoard channel to share.")
   B.watcher=B.watch(db,horde,alert,draw)
+  B.startWidgets(db,f,draw)
   check()
   C_Timer.NewTicker(2,function() B.list(db.entries,stamp(),notify) draw() end)
   return
@@ -250,6 +251,8 @@ events:SetScript("OnEvent",function(_,ev,...)
 end)
 SLASH_ONYBOARD1="/onyboard"
 SLASH_ONYBOARD2="/onyb"
-SlashCmdList.ONYBOARD=function()
+SlashCmdList.ONYBOARD=function(msg)
+ local cmd=(msg or ""):lower():match("^%s*(%S+)")
+ if B.widgetCommand and B.widgetCommand(cmd) then return end
  if f:IsShown() then f:Hide() else f:Show() draw() end
 end

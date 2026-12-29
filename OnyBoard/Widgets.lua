@@ -1,0 +1,203 @@
+local _,B=...
+local art="Interface/AddOns/OnyBoard/Emblem"
+local function panel(name,width,height)
+ local p=CreateFrame("Frame",name,UIParent,"BackdropTemplate")
+ p:SetSize(width,height)
+ p:SetBackdrop({bgFile="Interface/Buttons/WHITE8X8",edgeFile="Interface/Tooltips/UI-Tooltip-Border",edgeSize=14})
+ p:SetBackdropColor(.065,.027,.018,.96)
+ p:SetBackdropBorderColor(1,.72,.31,1)
+ p:SetClampedToScreen(true)
+ p:EnableMouse(true)
+ p:Hide()
+ return p
+end
+local function label(parent,x,y,font)
+ local t=parent:CreateFontString(nil,"OVERLAY",font)
+ t:SetPoint("TOPLEFT",x,-y)
+ return t
+end
+local function duration(s)
+ if s<=0 then return "Due now" end
+ if s>=3600 then return ("%dh %02dm"):format(math.floor(s/3600),math.floor(s/60)%60) end
+ return ("%02d:%02d"):format(math.floor(s/60),s%60)
+end
+function B.startWidgets(db,board,draw)
+ local pin=CreateFrame("Button","OnyBoardMinimapButton",Minimap)
+ pin:SetSize(32,32)
+ pin:SetFrameStrata("MEDIUM")
+ pin:SetFrameLevel(Minimap:GetFrameLevel()+8)
+ pin:RegisterForClicks("LeftButtonUp","RightButtonUp")
+ pin:RegisterForDrag("LeftButton")
+ local halo=pin:CreateTexture(nil,"BACKGROUND")
+ halo:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+ halo:SetBlendMode("ADD")
+ halo:SetVertexColor(1,.55,.08)
+ halo:SetSize(62,62)
+ halo:SetPoint("CENTER")
+ local logo=pin:CreateTexture(nil,"ARTWORK")
+ logo:SetTexture(art)
+ logo:SetSize(24,24)
+ logo:SetPoint("CENTER")
+ local rim=pin:CreateTexture(nil,"OVERLAY")
+ rim:SetTexture("Interface/Minimap/MiniMap-TrackingBorder")
+ rim:SetSize(54,54)
+ rim:SetPoint("TOPLEFT",0,0)
+ pin:SetHighlightTexture("Interface/Minimap/UI-Minimap-ZoomButton-Highlight")
+ local function position()
+  local angle=db.angle or 2.45
+  pin:ClearAllPoints()
+  pin:SetPoint("CENTER",Minimap,"CENTER",math.cos(angle)*Minimap:GetWidth()/2,math.sin(angle)*Minimap:GetHeight()/2)
+ end
+ position()
+ pin:SetShown(not db.hidePin)
+ pin:SetScript("OnDragStart",function(self)
+  GameTooltip:Hide()
+  self:SetScript("OnUpdate",function()
+   local x,y=GetCursorPosition()
+   local a,b=Minimap:GetCenter()
+   local scale=Minimap:GetEffectiveScale()
+   if a and b then
+    local dx,dy=x/scale-a,y/scale-b
+    if dx*dx+dy*dy>1 then
+     local angle=math.acos(math.max(-1,math.min(1,dx/math.sqrt(dx*dx+dy*dy))))
+     db.angle=dy<0 and -angle or angle
+     position()
+    end
+   end
+  end)
+ end)
+ pin:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
+
+ local bar=panel("OnyBoardCountdown",246,58)
+ bar:SetMovable(true)
+ bar:RegisterForDrag("LeftButton")
+ local function place()
+  bar:ClearAllPoints()
+  bar:SetPoint("CENTER",UIParent,"CENTER",db.timerX or 0,db.timerY or 185)
+ end
+ place()
+ bar:SetScript("OnDragStart",function(self) if not db.lockTimer then self:StartMoving() end end)
+ bar:SetScript("OnDragStop",function(self)
+  self:StopMovingOrSizing()
+  local x,y=self:GetCenter()
+  local a,b=UIParent:GetCenter()
+  if x and a then db.timerX,db.timerY=x-a,y-b end
+  place()
+ end)
+ local small=bar:CreateTexture(nil,"ARTWORK")
+ small:SetTexture(art)
+ small:SetSize(34,34)
+ small:SetPoint("LEFT",11,0)
+ local top=label(bar,54,11,"GameFontNormalLarge")
+ local sub=label(bar,54,33,"GameFontHighlightSmall")
+ sub:SetWidth(180)
+ sub:SetJustifyH("LEFT")
+ sub:SetWordWrap(false)
+ local settings=panel("OnyBoardOptions",286,271)
+ settings:SetPoint("CENTER")
+ settings:SetFrameStrata("DIALOG")
+ table.insert(UISpecialFrames,"OnyBoardOptions")
+ label(settings,18,15,"GameFontNormalLarge"):SetText("OnyBoard settings")
+ local preview=0
+ local buttons={}
+ local function option(y,key,title,fn)
+  local b=CreateFrame("Button",nil,settings,"UIPanelButtonTemplate")
+  b:SetSize(250,26)
+  b:SetPoint("TOP",0,-y)
+  b:SetText(title)
+  if key then buttons[key]={b,title} end
+  b:SetScript("OnClick",function()
+   if key then db[key]=not db[key] end
+   if fn then fn() end
+   B.refreshWidgets()
+   draw()
+  end)
+ end
+ local function reset()
+  db.timerX,db.timerY,db.angle=nil,nil,nil
+  db.hidePin,db.hideTimer,db.lockTimer=false,false,false
+  pin:Show()
+  position()
+  place()
+ end
+ local function demo()
+  preview=GetServerTime()+60
+  db.hideTimer=false
+  settings:Hide()
+  board:Hide()
+ end
+ option(43,"hidePin","Minimap button",function() pin:SetShown(not db.hidePin) end)
+ option(74,"hideTimer","Countdown")
+ option(105,"mute","Alerts")
+ option(136,"lockTimer","Allow moving timer")
+ option(167,nil,"Preview for 60 seconds",demo)
+ option(198,nil,"Reset positions",reset)
+ option(229,nil,"Close",function() settings:Hide() end)
+ local function options()
+  settings:SetShown(not settings:IsShown())
+  if settings:IsShown() then settings:Raise() end
+ end
+ pin:SetScript("OnClick",function(_,mouse)
+  if mouse=="RightButton" then options() B.refreshWidgets() else settings:Hide() SlashCmdList.ONYBOARD("") end
+ end)
+ local function tooltip(row,now)
+  GameTooltip:SetOwner(pin,"ANCHOR_LEFT")
+  GameTooltip:SetText("OnyBoard",1,.78,.28)
+  if row then
+   GameTooltip:AddLine("Next: "..row.event.clock.." server   "..duration(row.event.stamp-now),1,1,1)
+   GameTooltip:AddLine("Player: "..row.name,1,.8,.45)
+  else GameTooltip:AddLine("No planned drops",1,1,1) end
+  local seen
+  for _,e in ipairs(db.history) do if e.buff then seen=e break end end
+  GameTooltip:AddLine(seen and ("Last Rallying Cry: "..seen.clock.." ("..math.floor((now-seen.time)/60).."m ago)") or "No buff recorded yet",.5,1,.75)
+  GameTooltip:AddLine("Left: board   Right: settings   Drag: move",.85,.85,.85)
+  GameTooltip:Show()
+ end
+ function B.refreshWidgets()
+  local now=GetServerTime()
+  local best
+  for name,e in pairs(db.entries) do
+   if e.stamp>now-60 and (not best or e.stamp<best.event.stamp or (e.stamp==best.event.stamp and name<best.name)) then
+    best={name=name,event=e}
+   end
+  end
+  local last=db.history[1]
+  local incoming=last and last.yell and not last.buff and now-last.time<45
+  local left=best and best.event.stamp-now
+  local glow=incoming or (left and left<=300)
+  halo:SetShown(not not glow)
+  if glow then halo:SetAlpha(now%2==0 and 1 or .56) end
+  local show=false
+  if incoming then
+   top:SetText("Onyxia announced")
+   sub:SetText("Local yell  /  Buff likely soon")
+   show=true
+  elseif left and left<=900 then
+   top:SetText("Ony   "..duration(left))
+   sub:SetText(best.event.clock.." server  /  "..best.name)
+   show=true
+  elseif preview>now then
+   top:SetText("Preview   "..duration(preview-now))
+   sub:SetText("Local only  /  Drag to move")
+   show=true
+  end
+  bar:SetShown(show and not db.hideTimer)
+  if pin:IsShown() and GameTooltip:IsOwned(pin) then tooltip(best,now) end
+  if settings:IsShown() then
+   for k,item in pairs(buttons) do item[1]:SetText(item[2]..(db[k] and ": Off" or ": On")) end
+  end
+ end
+ pin:SetScript("OnEnter",function() GameTooltip:SetOwner(pin,"ANCHOR_LEFT") B.refreshWidgets() end)
+ pin:SetScript("OnLeave",function() if GameTooltip:IsOwned(pin) then GameTooltip:Hide() end end)
+ function B.widgetCommand(cmd)
+  if cmd=="settings" then options()
+  elseif cmd=="minimap" then db.hidePin=not db.hidePin pin:SetShown(not db.hidePin)
+  elseif cmd=="preview" then demo()
+  elseif cmd=="reset" then reset()
+  else return false end
+  B.refreshWidgets()
+  return true
+ end
+ B.refreshWidgets()
+ C_Timer.NewTicker(1,B.refreshWidgets)
+end
