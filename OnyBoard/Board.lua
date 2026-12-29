@@ -1,0 +1,45 @@
+local _, B = ...
+function B.eligible(horde,count,active)
+ if count(horde and 18422 or 18423)>0 then return "Head in bags" end
+ if active(horde and 7491 or 7496) then return "Follow-up quest active" end
+end
+function B.plan(clock,h,m,now)
+ local a,b=clock:match("^(%d%d?):(%d%d)$")
+ a,b=tonumber(a),tonumber(b)
+ if not a or a>23 or b>59 then return end
+ local diff=((a-h)*60+b-m)%1440
+ if diff==0 then return end
+ return {stamp=now-now%60+diff*60,clock=string.format("%02d:%02d",a,b),tomorrow=a*60+b<h*60+m}
+end
+function B.encode(e)
+ return ("Ony at %s server [OB2 %d]"):format(e.clock,e.stamp)
+end
+function B.receive(db,name,msg,h,m,now)
+ if msg=="Ony cancelled [OB1]" then db[name]=nil return end
+ local clock,layer,t=msg:match("^Ony at (%d%d:%d%d) server, layer (%d%d?%d?) %[OB1 (%d+)%]$")
+ if not t then clock,t=msg:match("^Ony at (%d%d:%d%d) server %[OB2 (%d+)%]$") end
+ if not t then return end
+ local e=B.plan(clock,h,m,now)
+ if not e or e.stamp~=tonumber(t) then return end
+ if db[name] and db[name].stamp==e.stamp then return end
+ db[name]=e
+end
+function B.list(db,now,notify)
+ local rows={}
+ for name,e in pairs(db) do
+  local left=math.ceil((e.stamp-now)/60)
+  if left<0 or now-e.stamp>=60 then db[name]=nil
+  else
+   if notify and (left==15 or left==5 or left==1 or left==0) and left~=e.last then
+    e.last=left
+    notify(name,e,left)
+   end
+   rows[#rows+1]={name=name,event=e,left=left}
+  end
+ end
+ table.sort(rows,function(a,b)
+  if a.left==b.left then return a.name<b.name end
+  return a.left<b.left
+ end)
+ return rows
+end

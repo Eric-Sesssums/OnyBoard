@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0 beta
+
+- Removed the layer field and added quick scheduling for five or fifteen minutes ahead.
+- Added local alerts for Onyxia announcements and Rallying Cry.
+- Added recent sightings and a timing estimate from observed gaps.
+- Updated the schedule layout and server-time display.
+
+## 0.1.0 beta
+
+- Introduced head detection, shared scheduling, owner updates and cancellations.
+- Added reminders and requests for active plans.
