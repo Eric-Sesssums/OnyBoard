@@ -1,19 +1,21 @@
 local _,B=...
-local function aura()
- for i=1,80 do
-  local name,expires,id
-  if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-   local a=C_UnitAuras.GetAuraDataByIndex("player",i,"HELPFUL")
-   if not a then break end
-   name,expires,id=a.name,a.expirationTime,a.spellId
-  elseif UnitBuff then
-   local n,_,_,_,_,exp,_,_,_,spell=UnitBuff("player",i)
-   if not n then break end
-   name,expires,id=n,exp,spell
-  else break end
-  if id==22888 or id==355363 or name=="Rallying Cry of the Dragonslayer" then return expires or 1 end
+-- Never enumerate auras. Only consume readable additions supplied by WoW.
+local function hidden(value)
+ return issecretvalue and issecretvalue(value)
+end
+local function addedCry(unit,update)
+ if hidden(unit) or unit~="player" or hidden(update) or type(update)~="table" then return false end
+ local full=update.isFullUpdate
+ if hidden(full) or full then return false end
+ local added=update.addedAuras
+ if hidden(added) or type(added)~="table" then return false end
+ for _,a in ipairs(added) do
+  if not hidden(a) and type(a)=="table" then
+   local id=a.spellId
+   if not hidden(id) and (id==22888 or id==355363) then return true end
+  end
  end
- return 0
+ return false
 end
 function B.signal(db,now,kind,raid)
  local history=db.history
@@ -52,19 +54,20 @@ function B.trend(history,now)
 end
 function B.watch(db,horde,alert,draw)
  local w=CreateFrame("Frame")
- local previous=aura()
  local quiet=GetTime()+4
  for _,ev in ipairs({"UNIT_AURA","PLAYER_ENTERING_WORLD","CHAT_MSG_MONSTER_YELL"}) do
   if ev=="UNIT_AURA" then w:RegisterUnitEvent(ev,"player") else w:RegisterEvent(ev) end
  end
  w:SetScript("OnEvent",function(_,ev,msg,npc)
   local kind,raid
-  if ev=="PLAYER_ENTERING_WORLD" then previous=aura() quiet=GetTime()+4 return end
+  if ev=="PLAYER_ENTERING_WORLD" then quiet=GetTime()+4 return end
   if ev=="UNIT_AURA" then
-   local current=aura()
-   if GetTime()>quiet and current>previous+0.5 then kind="buff" end
-   previous=current
-  elseif msg and npc then
+   if GetTime()<=quiet or InCombatLockdown() then return end
+   local ok,received=pcall(addedCry,msg,npc)
+   if not ok or not received then return end
+   kind="buff"
+  elseif ev=="CHAT_MSG_MONSTER_YELL" and not hidden(msg) and not hidden(npc)
+     and type(msg)=="string" and type(npc)=="string" then
    local speaker=npc:lower()
    if msg:lower():find("nefarian",1,true) and (speaker:find("runthak",1,true) or speaker:find("field marshal",1,true) or speaker:find("saurfang",1,true) or speaker:find("mattingly",1,true)) then
     kind,raid="yell","BWL"

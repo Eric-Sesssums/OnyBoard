@@ -76,7 +76,15 @@ function GetChannelName() return 4 end
 function GetNormalizedRealmName() return "Test" end
 assert(loadfile("OnyBoard/Watch.lua"))("OnyBoard",B)
 local aura
-C_UnitAuras={GetAuraDataByIndex=function() return aura end}
+local reads=0
+local function forbidden()
+ reads=reads+1
+ error("Auras cannot be accessed when secret")
+end
+C_UnitAuras={GetAuraDataByIndex=forbidden}
+UnitBuff=forbidden
+local secret={}
+function issecretvalue(v) return rawequal(v,secret) end
 UIErrorsFrame={AddMessage=noop}
 assert(loadfile("OnyBoard/Network.lua"))("OnyBoard",B)
 assert(loadfile("OnyBoard/Main.lua"))("OnyBoard",B)
@@ -126,7 +134,20 @@ assert(#history==0)
 yell() yell()
 assert(#history==1 and not history[1].near)
 aura={spellId=22888,expirationTime=8000}
+combat=true
+for i=1,1023 do w:OnEvent("UNIT_AURA","player",{addedAuras={aura}}) end
+combat=false
 w:OnEvent("UNIT_AURA","player")
+w:OnEvent("UNIT_AURA","player",secret)
+w:OnEvent("UNIT_AURA","player",{addedAuras=secret})
+w:OnEvent("UNIT_AURA","player",{addedAuras={{spellId=secret},secret}})
+w:OnEvent("UNIT_AURA","player",{isFullUpdate=true,addedAuras={aura}})
+w:OnEvent("UNIT_AURA","player",{addedAuras={setmetatable({},{__index=function() error("unreadable") end})}})
+w:OnEvent("UNIT_AURA","player",{addedAuras={{spellId=42}}})
+assert(reads==0 and not history[1].buff)
+w:OnEvent("UNIT_AURA","player",{addedAuras={aura}})
+assert(reads==0)
+print("restricted aura regression PASS")
 assert(history[1].buff and #history==1)
 for i=1,3 do now=now+600 yell() end
 assert(B.trend(history,now):find("~10m"))

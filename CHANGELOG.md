@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 beta — 1.60.1 hotfix
+
+- Removed the indexed aura scan that repeatedly failed on restricted auras.
+- Detect Rallying Cry from readable new player aura events outside combat. Restricted gains and refreshes may be missed. NPC announcements and schedules remain active.
+
 ## 0.5.0 beta
 
 - Opt in per character and use Find peers to discover other users. Stop clears queued traffic.
