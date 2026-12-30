@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 beta — Notification controls
+
+- Dismiss the current banner with X, right-click or `/onyb dismiss` without disabling future alerts.
+- Clear local announcements when the buff is detected or after five seconds.
+- Hide scheduled countdowns five seconds after the planned time.
+
 ## 0.5.2 beta — 1.60.1 hotfix
 
 - Removed the indexed aura scan that repeatedly failed on restricted auras.

@@ -1,6 +1,6 @@
 # OnyBoard
 
-**0.5.2 beta · WoW Forever 1.60.1**
+**0.5.3 beta · WoW Forever 1.60.1**
 
 Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
@@ -34,3 +34,5 @@ Connected clients check one peer at randomized 5–10 minute intervals, using ad
 The local schedule is shared across characters on this account, realm and faction. Log into each existing character to migrate its former schedule. Head prompts, preferences and local buff history remain per character. Only schedule information is exchanged. A plan is identified by its realm, faction, character and boss. Newer revisions replace older versions. Cancellation records expire after 31 days. An asterisk marks a community copy. Relays may be stale or inaccurate. A peer cannot independently check inventory or guarantee that a reported plan is authentic. New players need an online peer with a copy. Use the same version to exchange cancellations.
 
 Local Watch listens for English NPC announcements and readable new Rallying Cry events outside combat. Restricted events, full updates and refreshes may be missed. The buff by itself cannot identify the boss. Estimates use recent local Ony intervals. Timing and layer coverage are never guaranteed. Nefarian support uses known item and follow-up IDs. Live BWL dialogue and quest behavior remain unverified. Tested with simulated WoW APIs only.
+
+Click X, right-click the banner or type /onyb dismiss to hide the current banner. Local announcements clear on readable buff receipt or after five seconds. The scheduled countdown clears five seconds after its due time.

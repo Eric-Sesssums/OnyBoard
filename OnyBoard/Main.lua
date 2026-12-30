@@ -121,7 +121,7 @@ local function draw()
  local age=latest and now-latest.time or 999
  local state="Listening for head announcements and Rallying Cry"
  if age<90 and latest.buff then state="|cff73edb1Rallying Cry received|r"
- elseif age<45 and latest.yell then state="|cffffae49"..(latest.raid or "Ony").." announced! Buff likely soon.|r"
+ elseif age<5 and latest.yell then state="|cffffae49"..(latest.raid or "Ony").." announced! Buff likely soon.|r"
  elseif rows[1] then state="Next planned drop   /   "..B.time(rows[1].event.stamp).."   /   "..rows[1].name end
  live:SetText(state)
  trend:SetText(B.trend(db.history,now))

@@ -69,7 +69,7 @@ function B.startWidgets(db,board,draw)
  end)
  pin:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
 
- local bar=panel("OnyBoardCountdown",246,58)
+ local bar=panel("OnyBoardCountdown",282,58)
  bar:SetMovable(true)
  bar:RegisterForDrag("LeftButton")
  local function place()
@@ -100,6 +100,20 @@ function B.startWidgets(db,board,draw)
  table.insert(UISpecialFrames,"OnyBoardOptions")
  label(settings,18,15,"GameFontNormalLarge"):SetText("OnyBoard settings")
  local preview=0
+ local dismissedYell,dismissedPlan,currentYell,currentPlan
+ local function dismiss()
+  if currentYell then dismissedYell=currentYell end
+  if currentPlan then dismissedPlan=currentPlan end
+  preview=0
+  bar:Hide()
+ end
+ local close=CreateFrame("Button","OnyBoardDismiss",bar,"UIPanelCloseButton")
+ close:SetSize(29,29)
+ close:SetPoint("TOPRIGHT",-3,-3)
+ close:SetScript("OnClick",dismiss)
+ bar:SetScript("OnMouseUp",function(_,key)
+  if key=="RightButton" then dismiss() end
+ end)
  local buttons={}
  local function option(y,key,title,fn)
   local b=CreateFrame("Button",nil,settings,"UIPanelButtonTemplate")
@@ -158,22 +172,26 @@ function B.startWidgets(db,board,draw)
   local now=GetServerTime()
   local best
   for name,e in pairs(db.entries) do
-   if e.stamp>now-60 and (not best or e.stamp<best.event.stamp or (e.stamp==best.event.stamp and name<best.name)) then
+   if e.stamp>now-5 and (not best or e.stamp<best.event.stamp or (e.stamp==best.event.stamp and name<best.name)) then
     best={name=name,event=e}
    end
   end
   local last=db.history[1]
-  local incoming=last and last.yell and not last.buff and now-last.time<45
+  local incoming=last and last.yell and not last.buff and now>=last.time and now-last.time<5 and dismissedYell~=last
+  currentYell=nil
+  currentPlan=nil
   local left=best and best.event.stamp-now
   local glow=incoming or (left and left<=300)
   halo:SetShown(not not glow)
   if glow then halo:SetAlpha(now%2==0 and 1 or .56) end
   local show=false
   if incoming then
+   currentYell=last
    top:SetText((last.raid or "Ony").." announced")
    sub:SetText("Local yell  /  Buff likely soon")
    show=true
-  elseif left and left<=900 then
+  elseif left and left<=900 and dismissedPlan~=best.event then
+   currentPlan=best.event
    top:SetText((best.event.raid or "Ony").."   "..duration(left))
    sub:SetText(B.time(best.event.stamp).." server  /  "..best.name)
    show=true
@@ -191,7 +209,8 @@ function B.startWidgets(db,board,draw)
  pin:SetScript("OnEnter",function() GameTooltip:SetOwner(pin,"ANCHOR_LEFT") B.refreshWidgets() end)
  pin:SetScript("OnLeave",function() if GameTooltip:IsOwned(pin) then GameTooltip:Hide() end end)
  function B.widgetCommand(cmd)
-  if cmd=="settings" then options()
+  if cmd=="dismiss" then dismiss() return true
+  elseif cmd=="settings" then options()
   elseif cmd=="minimap" then db.hidePin=not db.hidePin pin:SetShown(not db.hidePin)
   elseif cmd=="preview" then demo()
   elseif cmd=="reset" then reset()

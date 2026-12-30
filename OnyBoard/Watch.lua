@@ -78,7 +78,11 @@ function B.watch(db,horde,alert,draw)
   end
   if kind then
    local message=B.signal(db,GetServerTime(),kind,raid)
-   if message then alert(message) draw() end
+   if message then
+    if B.refreshWidgets then B.refreshWidgets() end
+    alert(message)
+    draw()
+   end
   end
  end)
  return w
