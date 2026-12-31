@@ -13,6 +13,7 @@ local function revision(s,key)
  return math.max(s.cancelled[key] or 0,s.entries[key] and s.entries[key].revision or 0)
 end
 local function prune(s,now)
+ B.expireReports(s,now)
  for k,v in pairs(s.cancelled) do if now-v>ttl then s.cancelled[k]=nil end end
  for k,e in pairs(s.entries) do if e.stamp<=now-60 then s.entries[k]=nil end end
 end
@@ -94,11 +95,19 @@ function B.network(s,me,active,transport)
   if net.peers[n] or size(net.peers)<64 then net.peers[n]=GetTime() end
  end
  local function enqueue(n,msg,delay)
-  if not active() or #net.queue>=8 or #msg>232 then return end
+  local history=msg:match("^[VA] ")
+  if not active() or #net.queue>=(history and 5 or 8) or #msg>232 then return end
   local now=GetTime()
-  net.queue[#net.queue+1]={n=n,msg=msg,at=now+(delay or 0),expires=now+18}
+  local index=#net.queue+1
+  -- Reserve space and give plan traffic priority over history transfers.
+  if not history then
+   while index>1 and net.queue[index-1].history do index=index-1 end
+  end
+  table.insert(net.queue,index,{n=n,msg=msg,at=now+(delay or 0),expires=now+18,history=history})
  end
+ local stream=B.historyStream(s,enqueue)
  function net:stop()
+  stream:clean()
   self.peers,self.pending,self.offers,self.queue,self.pages={},{},{},{},{}
   self.last=nil
   invited={}
@@ -142,7 +151,7 @@ function B.network(s,me,active,transport)
  end
  function net:receive(n,msg)
   if not active() or n==me or not valid(n) or type(msg)~="string" or #msg>232 then return end
-  local op,tag,body=msg:match("^([PHQIRD]) (%d+)%s?(.*)$")
+  local op,tag,body=msg:match("^([PHQIRDVA]) (%d+)%s?(.*)$")
   if not tag or #tag>10 then return end
   local now=GetTime()
   if op=="P" then
@@ -158,6 +167,7 @@ function B.network(s,me,active,transport)
    return
   end
   if not self.peers[n] and not (op=="Q" and (invited[n] or 0)>now) then return end
+  if op=="V" or op=="A" then stream:receive(n,op,tag,body) return end
   if op=="Q" then
    if now<burst or not body:match("^%d%d?%d?%d?$") then return end
    burst=now+8
@@ -173,6 +183,7 @@ function B.network(s,me,active,transport)
    end
    self.offers[n]={tag=tag,rows=page,expires=now+35}
    enqueue(n,"I "..tag.." "..(a[j] and j or 1).." "..parts)
+   stream:start(n,tag)
   elseif op=="R" then
    local o=self.offers[n]
    if not o or o.tag~=tag or o.expires<now or not body:match("^[1-8]+$") or #body>8 then return end
@@ -189,6 +200,7 @@ function B.network(s,me,active,transport)
     local nextPage,str=body:match("^(%d+) (.*)$")
     if not nextPage or #nextPage>4 then return end
     p.rows=unpackPage(str)
+    stream:start(n,tag)
     p.page=tonumber(nextPage)
     local ids=""
     for i,row in ipairs(p.rows) do
@@ -220,6 +232,7 @@ function B.network(s,me,active,transport)
  function net:tick(auto)
   if not active() then self:stop() return end
   local now=GetTime()
+  stream:clean(now)
   for n,t in pairs(invited) do if t<now then invited[n]=nil end end
   for n,t in pairs(self.peers) do
    if now-t>1200 or (self.pending[n] and self.pending[n].expires<now) then

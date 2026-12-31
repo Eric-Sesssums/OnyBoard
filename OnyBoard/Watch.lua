@@ -42,7 +42,7 @@ function B.trend(history,now)
   if now-b.time>7200 then break end
   if a.yell and b.yell and a.raid~="BWL" and b.raid~="BWL" then gaps[#gaps+1]=a.time-b.time end
  end
- if #gaps<3 then return "Trend needs 4 recent Ony announcements" end
+ if #gaps<3 then return "Trend needs 4 recent Ony calls" end
  table.sort(gaps)
  local mid=(gaps[math.ceil(#gaps/2)]+gaps[math.floor(#gaps/2)+1])/2
  local last
@@ -52,7 +52,7 @@ function B.trend(history,now)
  if remaining<=0 then return s.."   /   Next unknown" end
  return s.."   /   Rough estimate ~"..remaining.."m"
 end
-function B.watch(db,horde,alert,draw)
+function B.watch(db,horde,alert,draw,shared)
  local w=CreateFrame("Frame")
  local quiet=GetTime()+4
  for _,ev in ipairs({"UNIT_AURA","PLAYER_ENTERING_WORLD","CHAT_MSG_MONSTER_YELL"}) do
@@ -77,7 +77,12 @@ function B.watch(db,horde,alert,draw)
    end
   end
   if kind then
+   local prior=db.history[1]
+   local seen=prior and prior.yell
    local message=B.signal(db,GetServerTime(),kind,raid)
+   if shared and raid and db.networkEnabled and (prior~=db.history[1] or not seen) then
+    B.witness(shared,raid,GetServerTime())
+   end
    if message then
     if B.refreshWidgets then B.refreshWidgets() end
     if db.history[1].near or not db.noUnplanned then alert(message) end

@@ -1,6 +1,6 @@
 # OnyBoard
 
-**0.6.2 Live · WoW Forever 1.60.1**
+**0.6.3 Live · WoW Forever 1.60.1**
 
 Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
@@ -35,7 +35,13 @@ Only clicks on Find peers, Post drop or a cancellation button send visible chann
 
 Connected clients check one peer at randomized 5–10 minute intervals, using addon whispers. Each exchange compares one small page of character names, bosses, revision times and cancellation flags. Only missing or newer details are requested. The queue sends at most one addon packet every two seconds. The board shows recent contacts and time since the last incoming inventory sync. Larger schedules may need multiple exchanges. No external service is used.
 
-The local schedule is shared across characters on this account, realm and faction. Log into each existing character to migrate its former schedule. Head prompts, preferences and local buff history remain per character. Only schedule information is exchanged. A plan is identified by its realm, faction, character and boss. Newer revisions replace older versions. Cancellation records expire after 31 days. An asterisk marks a community copy. Relays may be stale or inaccurate. A peer cannot independently check inventory or guarantee that a reported plan is authentic. New players need an online peer with a copy. Use the same version to exchange cancellations.
+The local schedule is shared across characters on this account, realm and faction. Log into each existing character to migrate its former schedule. Head prompts, preferences and local buff history remain per character. Community announcement history is also exchanged. A plan is identified by its realm, faction, character and boss. Newer revisions replace older versions. Cancellation records expire after 31 days. An asterisk marks a community copy. Relays may be stale or inaccurate. A peer cannot independently check inventory or guarantee that a reported plan is authentic. New players need an online peer with a copy. Use the same version to exchange cancellations.
+
+## Community history
+
+The board opens on the latest Onyxia and Nefarian announcements. Older and Newer page through the newest 400 reports from the last 24 hours. Local Watch returns to your personal log. A plan or a buff alone never adds a community report. Local history from older versions stays private.
+
+When sharing is enabled, 0.6.3 exchanges reports with compatible peers during discovery and regular sync. Each report carries a boss, timestamp and random ID. Relays keep the ID and do not add to the count. Reports within 90 seconds of the newest announcement in a group count together for that boss. Report counts are unverified and can include different layers. No character names are embedded in history records. Peers can see the sending character. Stop pauses exchange and new report collection on this character. Other characters on the same realm and faction can still share the saved history. Catch-up produces no alerts.
 
 Local Watch listens for English NPC announcements and readable new Rallying Cry events outside combat. Restricted events, full updates and refreshes may be missed. The buff by itself cannot identify the boss. Estimates use recent local Ony intervals. Timing and layer coverage are never guaranteed. Nefarian support uses known item and follow-up IDs. Live BWL dialogue and quest behavior remain unverified. Tested with simulated WoW APIs only.
 

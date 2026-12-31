@@ -1,4 +1,5 @@
 local B={}
+assert(loadfile("OnyBoard/History.lua"))("OnyBoard",B)
 date=os.date
 local combat=false
 function InCombatLockdown() return combat end
@@ -152,6 +153,8 @@ local history=OnyBoardDB.history
 w:OnEvent("CHAT_MSG_MONSTER_YELL","Onyxia","Random")
 assert(#history==0)
 yell() yell()
+assert(B.community(shared,now)[1].count==1)
+button("Local Watch"):OnClick() button("Community"):OnClick()
 assert(#history==1 and not history[1].near)
 aura={spellId=22888,expirationTime=8000}
 combat=true
@@ -405,3 +408,50 @@ local sent=#packets
 advance(130) assert(#packets==sent)
 opts.noReconnect=true ch=0 advance(150) assert(attempts==4)
 print("silent discovery, retries, reconnect and Stop PASS")
+
+-- Recent community announcements are independent of personal alerts and plans.
+local u,v,z=client("Uma"),client("Val"),client("Zoe")
+local function add(node,raid,ago,id)
+ return B.report(node.s,raid,now-ago,("%08x"):format(id))
+end
+assert(add(u,"Ony",1,1) and add(v,"Ony",4,2) and add(u,"BWL",1,3))
+assert(not add(u,"Ony",1,1) and not add(u,"Ony",86400,4))
+assert(not add(u,"BWL",-30,5) and not add(u,"Fake",12,6))
+for i=1,25 do assert(add(u,"Ony",i*300,10+i)) end
+local personal=#OnyBoardDB.history
+exchange("Uma","Val")
+local function verifyReports(node)
+ local g=B.community(node.s,now)
+ assert(#g==27,#g)
+ assert(g[1].raid=="BWL" and g[2].count==2 and g[2].raid=="Ony")
+end
+verifyReports(u) verifyReports(v)
+exchange("Val","Zoe")
+verifyReports(z)
+exchange("Zoe","Uma")
+verifyReports(u)
+assert(#OnyBoardDB.history==personal and not next(z.s.entries))
+z.net:receive("Val","V 000 1-O"..now.."abababab")
+assert(not z.s.reports.abababab)
+local fresh={}
+local one=B.account(fresh,"Test","Alliance","Uno",{})
+B.witness(one,"Ony",now)
+assert(#B.community(B.account(fresh,"Test","Alliance","Dos",{}),now)==1)
+assert(#B.community(B.account(fresh,"Test","Horde","Dos",{}),now)==0)
+assert(#B.community(B.account(fresh,"Other","Alliance","Dos",{}),now)==0)
+assert(#B.community(one,now+86400)==0 and not next(one.reports))
+u.on=false
+run(1)
+assert(not next(u.net.queue) and not next(u.net.peers))
+print("history: pagination, bidirectional relay, deduplication, expiry, isolation, stop PASS")
+local full,empty=client("Full"),client("Empty")
+for i=1,405 do assert(add(full,"Ony",406-i,1000+i)) end
+assert(not full.s.reports[("%08x"):format(1005)])
+assert(B.merge(full.s,"Amy","Ony",now+600,now,true))
+exchange("Full","Empty")
+assert(empty.s.entries.Amy)
+run(220)
+local count=0
+for id in pairs(empty.s.reports) do assert(full.s.reports[id]) count=count+1 end
+assert(count==400,count)
+print("400-report catch-up with concurrent schedule PASS")

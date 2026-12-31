@@ -87,12 +87,17 @@ strip(88,21,.26,.18,.08)
 for i=0,3 do strip(110+i*44,22,.15,.115,.09) end
 strip(300,125,.115,.08,.065)
 strip(435,22,.26,.18,.08)
-label(21,441,"LOCAL WATCH","GameFontNormalSmall")
-local trend=label(169,441,"","GameFontHighlightSmall")
+local historyTitle=label(21,441,"","GameFontNormalSmall")
+local localView,historyPage=false,1
+local historyNote=label(22,557,"","GameFontDisableSmall")
+local historyToggle,older,newer
+local trend=label(154,441,"","GameFontHighlightSmall")
+trend:SetWidth(265)
+trend:SetJustifyH("LEFT")
 local live=label(21,465,"","GameFontNormal")
 local log={}
 for i=1,3 do log[i]=label(22,472+i*21,"","GameFontHighlightSmall") end
-label(22,557,"Local sightings only. A nearby schedule does not confirm the dropper.","GameFontDisableSmall")
+
 local server=label(221,22,"")
 button(487,12,34,"X",function() f:Hide() end)
 local status=label(20,61,"","GameFontHighlightSmall")
@@ -141,14 +146,46 @@ local function draw()
  elseif age<5 and latest.yell then state="|cffffae49"..(latest.raid or "Ony").." announced! Buff likely soon.|r"
  elseif rows[1] then state="Next planned drop   /   "..B.time(rows[1].event.stamp).."   /   "..rows[1].name end
  live:SetText(state)
- trend:SetText(B.trend(db.history,now))
- for i,t in ipairs(log) do
-  local e=db.history[i]
-  if e then
-   local ago=math.floor((now-e.time)/60)
-   local what=e.yell and ((e.raid or "Ony")..(e.buff and " + buff received" or " announced")) or "Rallying Cry (source unknown)"
-   t:SetText(B.time(e.time).."   /   "..(ago<1 and "just now" or ago.."m ago").."   /   "..what.."   /   "..(e.near and "Near plan" or "No matching plan"))
-  else t:SetText(i==1 and "No local sightings yet" or "") end
+ historyToggle:SetText(localView and "Community" or "Local Watch")
+ historyTitle:SetText(localView and "LOCAL WATCH" or "COMMUNITY  /  24H")
+ older:SetShown(not localView)
+ newer:SetShown(not localView)
+ if localView then
+  trend:SetText(B.trend(db.history,now))
+  historyNote:SetText("Personal sightings only. A plan does not confirm who dropped.")
+  trend:SetText(B.trend(db.history,now))
+  for i,t in ipairs(log) do
+   local e=db.history[i]
+   if e then
+    local ago=math.floor((now-e.time)/60)
+    local what=e.yell and ((e.raid or "Ony")..(e.buff and " + buff received" or " announced")) or "Rallying Cry (source unknown)"
+    t:SetText(B.time(e.time).."   /   "..(ago<1 and "just now" or ago.."m ago").."   /   "..what.."   /   "..(e.near and "Near plan" or "No matching plan"))
+   else t:SetText(i==1 and "No local sightings yet" or "") end
+  end
+ else
+  local groups=B.community(shared,now)
+  local function elapsed(e)
+   if not e then return "unknown" end
+   local m=math.floor((now-e.time)/60)
+   if m<1 then return "now" end
+   if m<60 then return m.."m ago" end
+   return ("%dh %dm ago"):format(math.floor(m/60),m%60)
+  end
+  local recent={}
+  for _,e in ipairs(groups) do recent[e.raid]=recent[e.raid] or e end
+  trend:SetText("Ony: "..elapsed(recent.Ony).."   /   Nef: "..elapsed(recent.BWL))
+  local pages=math.max(1,math.ceil(#groups/3))
+  historyPage=math.min(pages,math.max(1,historyPage))
+  newer:SetEnabled(historyPage>1)
+  older:SetEnabled(historyPage<pages)
+  historyNote:SetText(("%d/%d   Reports may span layers."):format(historyPage,pages))
+  for i,t in ipairs(log) do
+   local e=groups[(historyPage-1)*3+i]
+   if e then
+    local count=e.count==1 and "|cffffcb661 report|r" or "|cff73edb1"..e.count.." reports|r"
+    t:SetText(B.time(e.time).."   /   "..(e.raid=="Ony" and "Onyxia" or "Nefarian").." announced   /   "..elapsed(e).."   /   "..count)
+   else t:SetText(i==1 and "No announcements reported in the last 24 hours." or "") end
+  end
  end
  local connected=online()
  status:SetText(B.networkStatus(#rows))
@@ -217,9 +254,12 @@ local function hint(b,title,body)
  end)
  b:SetScript("OnLeave",function() GameTooltip:Hide() end)
 end
-hint(join,"Optional schedule sharing","Enable joins OnyBoard and exchanges schedule updates via addon whispers. Stop pauses sharing on this character. Use /leave OnyBoard to leave chat.")
+hint(join,"Optional community sharing","Enable joins OnyBoard and exchanges plans and recent boss announcements via addon whispers. Stop pauses sharing on this character. Use /leave OnyBoard to leave chat.")
 hint(request,"Find peers","Posts one visible request in OnyBoard. Connected peers can exchange updates in the background. The count is recent contacts, not a realm population.")
 button(305,266,88,"Settings",function() B.widgetCommand("settings") end)
+historyToggle=button(423,434,100,"Local Watch",function() localView=not localView draw() end)
+newer=button(395,550,62,"Newer",function() historyPage=historyPage-1 draw() end)
+older=button(461,550,62,"Older",function() historyPage=historyPage+1 draw() end)
 button(397,266,60,"Prev",function() page=page-1 draw() end)
 button(460,266,61,"Next",function() page=page+1 draw() end)
 for i,r in ipairs({"Ony","BWL"}) do
@@ -269,7 +309,7 @@ events:SetScript("OnEvent",function(_,ev,...)
   C_Timer.NewTicker(1,background)
   C_Timer.NewTicker(1,function() remind(stamp()) end)
   C_Timer.NewTicker(600,function() B.cleanup(shared,stamp()) end)
-  B.watcher=B.watch(db,horde,alert,draw)
+  B.watcher=B.watch(db,horde,alert,draw,shared)
   B.startWidgets(db,f,draw)
   db.cancelled=db.cancelled or {}
   for k,v in pairs(db.cancelled) do if stamp()-v>31*86400 then db.cancelled[k]=nil end end

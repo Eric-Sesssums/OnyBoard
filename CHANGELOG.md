@@ -1,5 +1,15 @@
 # Changelog
 
+## OnyBoard 0.6.3 Live — Community Drop History
+
+- See the latest Onyxia and Nefarian announcements and browse up to 24 hours of history with Older and Newer.
+- Sync recent reports automatically when you connect to another 0.6.3 player and during background sync. Catching up stays silent.
+- Group reports for the same boss within 90 seconds. Relaying the same report through multiple players counts it once.
+- Share history across your characters on the same realm and faction.
+- Switch to Local Watch for personal buff receipts and local timing estimates. Scheduled plans stay separate.
+
+History starts with reports collected by 0.6.3. Coverage depends on connected players. Counts represent reports, not verified unique players. Reports may span layers and do not guarantee a buff on yours. The newest 400 reports are kept for up to 24 hours.
+
 ## 0.6.2 Live
 
 - Clip the minimap emblem to a circle and use a round alert glow.
