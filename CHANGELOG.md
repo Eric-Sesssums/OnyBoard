@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 Live
+
+- Hide OnyBoard channel joins and leaves by default. Restore them per character in /onyb settings. Other channels, normal chat and alerts are unchanged.
+- Show upcoming plans and available channel membership alongside recent peers and last sync.
+
 ## 0.6.0 Beta — Automatic sharing and customizable reminders
 
 - Automatically attempts to join OnyBoard at login and reconnect after disconnects. Existing opt-outs are preserved.

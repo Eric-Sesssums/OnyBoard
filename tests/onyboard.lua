@@ -88,10 +88,25 @@ function issecretvalue(v) return rawequal(v,secret) end
 UIErrorsFrame={AddMessage=noop}
 assert(loadfile("OnyBoard/Network.lua"))("OnyBoard",B)
 assert(loadfile("OnyBoard/Background.lua"))("OnyBoard",B)
+local filters={}
+function ChatFrame_AddMessageEventFilter(event,fn) filters[event]=fn end
 assert(loadfile("OnyBoard/Main.lua"))("OnyBoard",B)
 local bus=bus
 bus:OnEvent("PLAYER_LOGIN")
 SlashCmdList.ONYBOARD("")
+for _,event in ipairs({"CHAT_MSG_CHANNEL_JOIN","CHAT_MSG_CHANNEL_LEAVE"}) do
+ local function hidden(display,base)
+  return filters[event](nil,event,"","Player",nil,display,nil,nil,nil,6,base)
+ end
+ assert(hidden("6. OnyBoard","onyboard") and hidden("12. OnyBoard"))
+ assert(not hidden("6. Trade","Trade") and not hidden("6. OnyBoardExtra"))
+ assert(not hidden(nil,secret) and not hidden(nil,nil))
+ OnyBoardDB.showRosterNotices=true
+ assert(not hidden("6. OnyBoard","OnyBoard"))
+ OnyBoardDB.showRosterNotices=false
+end
+assert(not filters.CHAT_MSG_CHANNEL and not filters.CHAT_MSG_ADDON)
+print("channel notice filters and opt-in PASS")
 local shared=OnyBoardAccount["Test:Alliance"]
 assert(OnyBoardDB.networkEnabled and not posted)
 button("Stop"):OnClick()
@@ -348,6 +363,12 @@ end
 local initial=posted
 advance(12) assert(attempts==1)
 advance(40) assert(attempts==2 and peer.s.entries.Host and peer.net.last and posted==initial)
+assert(B.networkStatus(3):find("In channel: 2   /   Upcoming: 3",1,true))
+local oldInfo=GetChannelDisplayInfo
+GetChannelDisplayInfo=nil
+advance(6)
+assert(not B.networkStatus(0):find("In channel") and B.networkStatus(0):find("Upcoming: 0"))
+GetChannelDisplayInfo=oldInfo
 ch=0 advance(9) assert(attempts==3)
 B.sharing(false)
 ch=0 advance(80) assert(attempts==3 and not next(peer.net.peers))

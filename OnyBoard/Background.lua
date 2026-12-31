@@ -39,22 +39,28 @@ function B.reminderClock(db,notify)
 end
 
 -- Read only the dedicated channel, without changing the selected chat pane.
-local function candidate(channel,me,key)
+local function roster(channel)
  local api=C_ChatInfo or {}
  local count=api.GetNumDisplayChannels or GetNumDisplayChannels
  local info=api.GetChannelDisplayInfo or GetChannelDisplayInfo
- local member=api.GetChannelRosterInfo or GetChannelRosterInfo
- if not (count and info and member) then return end
+ if not (count and info) then return end
  for i=1,count() do
   local name,header,_,_,total=info(i)
-  if not header and name and name:lower()==channel:lower() and total and total>1 then
+  if not header and name and name:lower()==channel:lower() and type(total)=="number" and total>0 then
+   return i,total
+  end
+ end
+end
+local function candidate(channel,me,key)
+ local member=(C_ChatInfo or {}).GetChannelRosterInfo or GetChannelRosterInfo
+ if not member then return end
+ local i,total=roster(channel)
+ if total and total>1 then
    local start=math.random(total)
    for j=0,math.min(total,8)-1 do
     local n=key(member(i,(start+j-1)%total+1))
     if n and n~=me and not n:find("[%p%s%c%d]") and #n<=48 then return n end
    end
-   return
-  end
  end
 end
 
@@ -75,15 +81,25 @@ function B.background(db,net,channel,me,key,id,active)
   wasJoined,attempted,delay,nextProbe=false,false,10,0
   if on and id()==0 then join() end
  end
- function B.networkStatus()
+ local nextCount,members=0
+ function B.networkStatus(summary)
   if not db.networkEnabled then return "Local only" end
   if id()==0 then
+   nextCount,members=0,nil
    if (attempted and not db.noReconnect) or (not attempted and not db.noJoin) then
     return "Retry in "..math.max(0,math.ceil(nextJoin-GetTime())).."s  /  /join OnyBoard"
    end
    return "Offline  /  /join OnyBoard"
   end
   if not active() then return "Peer sync unavailable" end
+  if summary then
+   if GetTime()>=nextCount then
+    local ok,_,total=pcall(roster,channel)
+    members=ok and total or nil
+    nextCount=GetTime()+5
+   end
+   return net:status().."\n"..(members and ("In channel: "..members.."   /   ") or "").."Upcoming: "..summary
+  end
   return net:status()
  end
  return function()

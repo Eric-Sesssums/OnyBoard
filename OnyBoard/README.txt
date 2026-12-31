@@ -1,6 +1,6 @@
 # OnyBoard
 
-**0.6.0 beta · WoW Forever 1.60.1**
+**0.6.1 Live · WoW Forever 1.60.1**
 
 Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
@@ -29,7 +29,7 @@ Open Settings on the board or type /onyb settings. Choose sound, chat, on-screen
 
 Sharing uses the custom OnyBoard channel. Stop disables sharing and clears pending exchanges for this character. It preserves saved plans and channel membership. Stop before typing /leave OnyBoard to prevent automatic reconnection. Cancel your plans first if needed. Join on login, Auto reconnect and Auto sync default to on. WoW may restore previous channel membership independently. Auto sync controls outgoing discovery and periodic polling. With sharing enabled you still receive posted plans and answer requests.
 
-On login or after a disconnect, the addon tries to join outside combat, backing off to five minutes between failures. Automatic discovery samples the channel roster and sends an addon whisper to one candidate at a time. This needs a readable roster and a compatible peer running 0.6.0 or later. When no peers are detected it retries every 1–2 minutes. If the client restricts the roster, use Find peers. This manual option also supports 0.5 peers. WoW may display channel notices.
+On login or after a disconnect, the addon tries to join outside combat, backing off to five minutes between failures. Automatic discovery samples the channel roster and sends an addon whisper to one candidate at a time. This needs a readable roster and a compatible peer running 0.6.0 or later. When no peers are detected it retries every 1–2 minutes. If the client restricts the roster, use Find peers. This manual option also supports 0.5 peers. OnyBoard hides its channel's join and leave notices by default on clients with chat filters. To see them, enable Show join/leave notices in /onyb settings. The board counts upcoming plans and shows channel membership when available. Peers are recent sync contacts. Membership may include players without the addon.
 
 Only clicks on Find peers, Post drop or a cancellation button send visible channel messages. Find peers is limited to once a minute. Peer discovery resets on reload or login. If no peers appear, check the channel and try again later. The count shows recent contacts. It is not a live server population.
 

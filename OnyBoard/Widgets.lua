@@ -181,7 +181,12 @@ function B.startWidgets(db,board,draw)
  option(269,"noJoin","Join on login",nil,262)
  option(298,"noReconnect","Auto reconnect",nil,262)
  option(327,"noSync","Auto sync",nil,262)
- local info=label(settings,264,365,"GameFontHighlightSmall")
+ local notices=CreateFrame("CheckButton",nil,settings,"UICheckButtonTemplate")
+ notices:SetSize(26,26)
+ notices:SetPoint("TOPLEFT",262,-355)
+ label(settings,290,362,"GameFontHighlight"):SetText("Show join/leave notices")
+ notices:SetScript("OnClick",function(self) db.showRosterNotices=not not self:GetChecked() end)
+ local info=label(settings,264,386,"GameFontHighlightSmall")
  info:SetWidth(225)
  info:SetJustifyH("LEFT")
  option(426,nil,"Close",function() settings:Hide() end,140)
@@ -241,6 +246,7 @@ function B.startWidgets(db,board,draw)
   if pin:IsShown() and GameTooltip:IsOwned(pin) then tooltip(best,now) end
   if settings:IsShown() then
    for s,b in pairs(checks) do b:SetChecked(db.reminders[s]) end
+   notices:SetChecked(not not db.showRosterNotices)
    share:SetText(db.networkEnabled and "Peer sharing: On" or "Peer sharing: Off")
    info:SetText(B.networkStatus())
    for k,item in pairs(buttons) do item[1]:SetText(item[2]..(db[k] and ": Off" or ": On")) end

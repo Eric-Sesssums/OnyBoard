@@ -1,6 +1,23 @@
 local _,B=...
 local channel,prefix="OnyBoard","OnyBoard5"
 local db,me,horde,city,registered,net,shared
+-- Suppress only roster churn in chat frames. Leave event delivery intact.
+local function hideRoster(_,event,_,_,_,display,_,_,_,_,base)
+ if db and db.showRosterNotices then return false end
+ if issecretvalue and (issecretvalue(base) or issecretvalue(display)) then return false end
+ if type(base)~="string" or base=="" then
+  if type(display)~="string" then return false end
+  base=display:gsub("^%d+%.%s*","")
+ end
+ return base:lower()==channel:lower()
+end
+local addFilter=ChatFrame_AddMessageEventFilter or
+ (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+if addFilter then
+ for _,event in ipairs({"CHAT_MSG_CHANNEL_JOIN","CHAT_MSG_CHANNEL_LEAVE"}) do
+  addFilter(event,hideRoster)
+ end
+end
 local page,nextSend,nextAsk=1,0,0
 local function say(s) print("|cffffb555OnyBoard|r  "..s) end
 local function key(n)
@@ -134,7 +151,7 @@ local function draw()
   else t:SetText(i==1 and "No local sightings yet" or "") end
  end
  local connected=online()
- status:SetText(B.networkStatus())
+ status:SetText(B.networkStatus(#rows))
  join:SetText(db.networkEnabled and "Stop" or "Enable")
  request:SetEnabled(active() and GetTime()>=nextAsk)
  local total=math.max(1,math.ceil(#rows/7))
