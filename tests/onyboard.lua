@@ -55,6 +55,8 @@ function CreateFrame(kind,name,...)
  function t:GetFrameLevel() return 1 end
  function t:GetEffectiveScale() return 1 end
  function t:CreateTexture() return CreateFrame("texture") end
+ function t:CreateMaskTexture() return CreateFrame("mask") end
+ function t:AddMaskTexture(mask) objects.attachedMask=mask end
  return t
 end
 Minimap=CreateFrame("map")
@@ -183,6 +185,31 @@ pin:OnClick("RightButton") assert(opts.shown)
 pin:OnClick("LeftButton") assert(objects.OnyBoardPanel.shown)
 pin:OnDragStart() pin:OnUpdate() pin:OnDragStop()
 assert(math.abs(OnyBoardDB.angle-math.pi/2)<0.01)
+assert(objects.attachedMask)
+do
+ local cursor=GetCursorPosition
+ local px,py
+ function pin:SetPoint(_,anchor,_,x,y) assert(anchor==Minimap) px,py=x,y end
+ function Minimap:GetEffectiveScale() return .75 end
+ for i=0,15 do
+  local a=i*math.pi/8
+  function GetCursorPosition() return .75*(10+90*math.cos(a)),.75*(10+90*math.sin(a)) end
+  pin:OnDragStart() pin:OnUpdate() pin:OnDragStop()
+  assert(math.abs(px-70*math.cos(a))<.001 and math.abs(py-70*math.sin(a))<.001)
+ end
+ local saved=OnyBoardDB.angle
+ function GetMinimapShape() return "SQUARE" end
+ function Minimap:GetWidth() return 180 end
+ B.refreshWidgets()
+ assert(math.abs(px-90)<.001 and py<0 and OnyBoardDB.angle==saved)
+ GetMinimapShape=nil
+ function Minimap:GetWidth() return 140 end
+ function Minimap:GetEffectiveScale() return 1 end
+ GetCursorPosition=cursor
+ B.refreshWidgets()
+ assert(math.abs(px*px+py*py-4900)<.01 and OnyBoardDB.angle==saved)
+ print("mask attachment, scaled drag, square edge and resize PASS")
+end
 cmd("minimap") assert(not pin.shown)
 cmd("reset") assert(pin.shown and not OnyBoardDB.angle)
 shared.entries.Eric={stamp=now+901,clock="00:05"}

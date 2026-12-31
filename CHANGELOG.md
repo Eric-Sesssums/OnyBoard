@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 Live
+
+- Clip the minimap emblem to a circle and use a round alert glow.
+- Keep the button on the edge of round and square minimaps when dragging or resizing. Existing character positions are preserved.
+
 ## 0.6.1 Live
 
 - Hide OnyBoard channel joins and leaves by default. Restore them per character in /onyb settings. Other channels, normal chat and alerts are unchanged.

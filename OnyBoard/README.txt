@@ -1,6 +1,6 @@
 # OnyBoard
 
-**0.6.1 Live · WoW Forever 1.60.1**
+**0.6.2 Live · WoW Forever 1.60.1**
 
 Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
@@ -21,7 +21,7 @@ Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction.
 
 ## Minimap
 
-Left-click the dragon clock to open the board. Right-click for settings. Drag to move. Hover for the next plan and recent buff. The movable timer appears 15 minutes before a plan. The icon glows for the last five minutes. By default alerts run at 15, 5 and 1 minute and at the scheduled time. Use /onyb settings, /onyb minimap or /onyb reset to manage display preferences.
+Left-click the dragon clock to open the board. Right-click for settings. Hold the left mouse button and drag around the minimap edge. The position is saved per character and adjusts when the minimap changes size. Hover for the next plan and recent buff. The movable timer appears 15 minutes before a plan. The icon glows for the last five minutes. By default alerts run at 15, 5 and 1 minute and at the scheduled time. Use /onyb settings, /onyb minimap or /onyb reset to manage display preferences.
 
 ## Sharing and limits
 

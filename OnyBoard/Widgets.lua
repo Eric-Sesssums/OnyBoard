@@ -27,27 +27,45 @@ function B.startWidgets(db,board,draw)
  pin:SetSize(32,32)
  pin:SetFrameStrata("MEDIUM")
  pin:SetFrameLevel(Minimap:GetFrameLevel()+8)
+ pin:EnableMouse(true)
  pin:RegisterForClicks("LeftButtonUp","RightButtonUp")
  pin:RegisterForDrag("LeftButton")
  local halo=pin:CreateTexture(nil,"BACKGROUND")
- halo:SetTexture("Interface/Buttons/UI-ActionButton-Border")
+ halo:SetTexture("Interface/Minimap/UI-Minimap-ZoomButton-Highlight")
  halo:SetBlendMode("ADD")
  halo:SetVertexColor(1,.55,.08)
- halo:SetSize(62,62)
+ halo:SetSize(42,42)
  halo:SetPoint("CENTER")
  local logo=pin:CreateTexture(nil,"ARTWORK")
  logo:SetTexture(art)
- logo:SetSize(24,24)
- logo:SetPoint("CENTER")
+ logo:SetSize(22,22)
+ logo:SetPoint("CENTER",1,0)
+ -- Clip only this copy of the emblem. The timer uses the original texture.
+ if pin.CreateMaskTexture and logo.AddMaskTexture then
+  local mask=pin:CreateMaskTexture()
+  mask:SetTexture("Interface/CharacterFrame/TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+  mask:SetAllPoints(logo)
+  logo:AddMaskTexture(mask)
+ else
+  logo:SetSize(15,15)
+ end
  local rim=pin:CreateTexture(nil,"OVERLAY")
  rim:SetTexture("Interface/Minimap/MiniMap-TrackingBorder")
- rim:SetSize(54,54)
+ rim:SetSize(53,53)
  rim:SetPoint("TOPLEFT",0,0)
  pin:SetHighlightTexture("Interface/Minimap/UI-Minimap-ZoomButton-Highlight")
+ local width,height,shape
  local function position()
   local angle=db.angle or 2.45
+  width,height=Minimap:GetWidth(),Minimap:GetHeight()
+  shape=GetMinimapShape and GetMinimapShape() or "ROUND"
+  local x,y=math.cos(angle),math.sin(angle)
+  if shape=="SQUARE" then
+   local extent=math.max(math.abs(x),math.abs(y))
+   x,y=x/extent,y/extent
+  end
   pin:ClearAllPoints()
-  pin:SetPoint("CENTER",Minimap,"CENTER",math.cos(angle)*Minimap:GetWidth()/2,math.sin(angle)*Minimap:GetHeight()/2)
+  pin:SetPoint("CENTER",Minimap,"CENTER",x*width/2,y*height/2)
  end
  position()
  pin:SetShown(not db.hidePin)
@@ -59,7 +77,8 @@ function B.startWidgets(db,board,draw)
    local scale=Minimap:GetEffectiveScale()
    if a and b then
     local dx,dy=x/scale-a,y/scale-b
-    if dx*dx+dy*dy>1 then
+    if dx*dx+dy*dy>1 and width>0 and height>0 then
+     dx,dy=dx/width,dy/height
      local angle=math.acos(math.max(-1,math.min(1,dx/math.sqrt(dx*dx+dy*dy))))
      db.angle=dy<0 and -angle or angle
      position()
@@ -67,7 +86,9 @@ function B.startWidgets(db,board,draw)
    end
   end)
  end)
- pin:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
+ local function stopDrag(self) self:SetScript("OnUpdate",nil) end
+ pin:SetScript("OnDragStop",stopDrag)
+ pin:SetScript("OnHide",stopDrag)
 
  local bar=panel("OnyBoardCountdown",282,58)
  bar:SetMovable(true)
@@ -211,6 +232,8 @@ function B.startWidgets(db,board,draw)
   GameTooltip:Show()
  end
  function B.refreshWidgets()
+  if width~=Minimap:GetWidth() or height~=Minimap:GetHeight() or
+     shape~=(GetMinimapShape and GetMinimapShape() or "ROUND") then position() end
   local now=GetServerTime()
   local best
   for name,e in pairs(db.entries) do
