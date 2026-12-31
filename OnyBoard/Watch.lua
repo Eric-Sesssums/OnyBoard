@@ -80,7 +80,7 @@ function B.watch(db,horde,alert,draw)
    local message=B.signal(db,GetServerTime(),kind,raid)
    if message then
     if B.refreshWidgets then B.refreshWidgets() end
-    alert(message)
+    if db.history[1].near or not db.noUnplanned then alert(message) end
     draw()
    end
   end

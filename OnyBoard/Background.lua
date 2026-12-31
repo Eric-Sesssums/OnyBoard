@@ -1,0 +1,113 @@
+local _,B=...
+B.intervals={3600,1800,900,600,300,180,60,30,10,0}
+local defaults={[900]=true,[300]=true,[60]=true,[0]=true}
+function B.initPreferences(db)
+ if db.networkEnabled==nil then db.networkEnabled=true end
+ db.reminders=db.reminders or {}
+ for _,s in ipairs(B.intervals) do
+  if db.reminders[s]==nil then db.reminders[s]=defaults[s] or false end
+ end
+end
+function B.intervalName(s)
+ if s==0 then return "Drop time" end
+ if s<60 then return s.." sec" end
+ return math.floor(s/60).." min"
+end
+-- Session-local state avoids changing another character's reminder choices.
+function B.reminderClock(db,notify)
+ local seen={}
+ return function(now)
+  for k,state in pairs(seen) do
+   if not db.entries[k] or now-state.stamp>=60 then seen[k]=nil end
+  end
+  for k,e in pairs(db.entries) do
+   local left=e.stamp-now
+   local state=seen[k]
+   if not state or state.stamp~=e.stamp then
+    state={stamp=e.stamp,previous=left+1}
+    seen[k]=state
+   end
+   -- At most one timely notification after a delayed tick.
+   local due
+   for _,s in ipairs(B.intervals) do
+    if left<=s and state.previous>s and s-left<=4 and db.reminders[s] then due=s end
+   end
+   state.previous=math.min(state.previous,left)
+   if due then notify(k,e,due) end
+  end
+ end
+end
+
+-- Read only the dedicated channel, without changing the selected chat pane.
+local function candidate(channel,me,key)
+ local api=C_ChatInfo or {}
+ local count=api.GetNumDisplayChannels or GetNumDisplayChannels
+ local info=api.GetChannelDisplayInfo or GetChannelDisplayInfo
+ local member=api.GetChannelRosterInfo or GetChannelRosterInfo
+ if not (count and info and member) then return end
+ for i=1,count() do
+  local name,header,_,_,total=info(i)
+  if not header and name and name:lower()==channel:lower() and total and total>1 then
+   local start=math.random(total)
+   for j=0,math.min(total,8)-1 do
+    local n=key(member(i,(start+j-1)%total+1))
+    if n and n~=me and not n:find("[%p%s%c%d]") and #n<=48 then return n end
+   end
+   return
+  end
+ end
+end
+
+function B.background(db,net,channel,me,key,id,active)
+ local nextJoin,delay,wasJoined,attempted=GetTime()+4,10,false,false
+ local nextProbe=0
+ local function join()
+  local api=C_ChatInfo or {}
+  local fn=api.JoinTemporaryChannel or JoinTemporaryChannel or api.JoinPermanentChannel or JoinPermanentChannel
+  if fn then pcall(fn,channel,nil,nil,false) end
+  attempted=true
+  nextJoin=GetTime()+delay
+  delay=math.min(delay*2,300)
+ end
+ function B.sharing(on)
+  db.networkEnabled=on
+  net:stop()
+  wasJoined,attempted,delay,nextProbe=false,false,10,0
+  if on and id()==0 then join() end
+ end
+ function B.networkStatus()
+  if not db.networkEnabled then return "Local only" end
+  if id()==0 then
+   if (attempted and not db.noReconnect) or (not attempted and not db.noJoin) then
+    return "Retry in "..math.max(0,math.ceil(nextJoin-GetTime())).."s  /  /join OnyBoard"
+   end
+   return "Offline  /  /join OnyBoard"
+  end
+  if not active() then return "Peer sync unavailable" end
+  return net:status()
+ end
+ return function()
+  if not db.networkEnabled then return end
+  local now=GetTime()
+  if id()==0 then
+   if wasJoined then
+    net:stop()
+    wasJoined,attempted,nextJoin=false,true,now+5
+   end
+   if now>=nextJoin and not InCombatLockdown() and
+     ((not attempted and not db.noJoin) or (attempted and not db.noReconnect)) then join() end
+   return
+  end
+  if not wasJoined then
+   wasJoined,delay,nextProbe=true,10,now+math.random(4,10)
+  end
+  if not active() then return end
+  if not db.noSync and now>=nextProbe and not next(net.peers) and
+    (not net.window or net.window.untilTime<now) then
+   nextProbe=now+math.random(60,120)
+   local ok,n=pcall(candidate,channel,me,key)
+   if ok and n then net:probe(n) end
+  end
+  net:tick(not db.noSync)
+ end
+end

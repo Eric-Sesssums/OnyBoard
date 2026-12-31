@@ -134,7 +134,7 @@ local function draw()
   else t:SetText(i==1 and "No local sightings yet" or "") end
  end
  local connected=online()
- status:SetText(active() and net:status() or (connected and "Peer sync unavailable" or (db.networkEnabled and "Offline  /  Type /join OnyBoard" or "Local only  /  Enable peer sharing")))
+ status:SetText(B.networkStatus())
  join:SetText(db.networkEnabled and "Stop" or "Enable")
  request:SetEnabled(active() and GetTime()>=nextAsk)
  local total=math.max(1,math.ceil(#rows/7))
@@ -173,16 +173,11 @@ local function send(text)
 end
 join=button(302,55,80,"Enable",function()
  if db.networkEnabled then
-  db.networkEnabled=false
-  net:stop()
-  feedback:SetText("Sharing off. Type /leave OnyBoard to leave the chat channel.")
+  B.sharing(false)
+  feedback:SetText("Sharing stopped. Use /leave OnyBoard to exit the channel.")
  else
-  db.networkEnabled=true
-  if id()==0 then
-   local fn=C_ChatInfo and C_ChatInfo.JoinPermanentChannel or JoinPermanentChannel
-   if fn then pcall(fn,channel,nil,DEFAULT_CHAT_FRAME:GetID(),true) end
-  end
-  feedback:SetText("Click Find peers to announce a sync request. If needed, /join OnyBoard.")
+  B.sharing(true)
+  feedback:SetText("If no peers appear, use Find peers to post a request.")
  end
  draw()
 end)
@@ -192,7 +187,7 @@ request=button(386,55,135,"Find peers",function()
  if send("OnyBoard schedule sync requested [OB5 "..tag.."]") then
   nextAsk=GetTime()+60
   net:discover(tag)
-  feedback:SetText("Looking for other v0.5 users. Check peer count in 15 seconds.")
+  feedback:SetText("Looking for other users. Check peer count in 15 seconds.")
   draw()
  end
 end)
@@ -207,6 +202,7 @@ local function hint(b,title,body)
 end
 hint(join,"Optional schedule sharing","Enable joins OnyBoard and exchanges schedule updates via addon whispers. Stop pauses sharing on this character. Use /leave OnyBoard to leave chat.")
 hint(request,"Find peers","Posts one visible request in OnyBoard. Connected peers can exchange updates in the background. The count is recent contacts, not a realm population.")
+button(305,266,88,"Settings",function() B.widgetCommand("settings") end)
 button(397,266,60,"Prev",function() page=page-1 draw() end)
 button(460,266,61,"Next",function() page=page+1 draw() end)
 for i,r in ipairs({"Ony","BWL"}) do
@@ -222,12 +218,12 @@ label(20,412,"* Cached plan from another player. Times are server time.","GameFo
 local function alert(msg)
  if db.mute then return end
 
- say(msg)
- UIErrorsFrame:AddMessage("Ony  -  "..msg,1,.74,.25)
- if SOUNDKIT and SOUNDKIT.RAID_WARNING then PlaySound(SOUNDKIT.RAID_WARNING) end
+ if not db.noChat then say(msg) end
+ if not db.noScreen then UIErrorsFrame:AddMessage("OnyBoard  -  "..msg,1,.74,.25) end
+ if not db.noSound and SOUNDKIT and SOUNDKIT.RAID_WARNING then PlaySound(SOUNDKIT.RAID_WARNING) end
 end
 local function notify(name,e,left)
- alert(city.."  /  "..name.."  /  "..B.time(e.stamp).."  /  "..(left==0 and "scheduled now" or left.." min"))
+ alert(city.."  /  "..name.."  /  "..B.time(e.stamp).."  /  "..(left==0 and "scheduled now" or B.intervalName(left)))
 end
 local function check()
  if promptCheck then promptCheck() end
@@ -245,13 +241,16 @@ events:SetScript("OnEvent",function(_,ev,...)
   shared=B.account(OnyBoardAccount,GetNormalizedRealmName(),faction,me,OnyBoardDB)
   db=setmetatable({entries=shared.entries,cancelled=shared.cancelled},{__index=OnyBoardDB,__newindex=OnyBoardDB})
   db.history=db.history or {}
+  B.initPreferences(db)
   city=horde and "Orgrimmar" or "Stormwind"
   registered=C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.RegisterAddonMessagePrefix(prefix)
   net=B.network(shared,me,active,function(target,packet)
    pcall(C_ChatInfo.SendAddonMessage,prefix,packet,"WHISPER",target)
   end)
-  say("/onyb opens OnyBoard. Enable sharing and click Find peers to sync.")
-  C_Timer.NewTicker(1,function() net:tick() end)
+  local background=B.background(db,net,channel,me,key,id,active)
+  local remind=B.reminderClock(db,notify)
+  C_Timer.NewTicker(1,background)
+  C_Timer.NewTicker(1,function() remind(stamp()) end)
   C_Timer.NewTicker(600,function() B.cleanup(shared,stamp()) end)
   B.watcher=B.watch(db,horde,alert,draw)
   B.startWidgets(db,f,draw)
@@ -262,13 +261,13 @@ events:SetScript("OnEvent",function(_,ev,...)
    send(B.encode(e))
   end,online)
   check()
-  C_Timer.NewTicker(2,function() B.list(db.entries,stamp(),notify) draw() end)
+  C_Timer.NewTicker(2,function() B.list(db.entries,stamp()) draw() end)
   return
  end
  if not db then return end
  if ev=="QUEST_TURNED_IN" then
   local quest=...
-  if (quest==(horde and 7491 or 7496) and mine("Ony")) or (quest==(horde and 7784 or 7782) and mine("BWL")) then
+  if not db.mute and not db.noChat and ((quest==(horde and 7491 or 7496) and mine("Ony")) or (quest==(horde and 7784 or 7782) and mine("BWL"))) then
    say("Turn-in complete. Cancel the matching plan if you dropped early.")
   end
   return
@@ -276,12 +275,13 @@ events:SetScript("OnEvent",function(_,ev,...)
  if ev=="PLAYER_REGEN_ENABLED" or ev=="BAG_UPDATE_DELAYED" or ev=="QUEST_LOG_UPDATE" then check() return end
  if not online() then return end
  local msg,sender,kind,from=...
+ if issecretvalue and (issecretvalue(msg) or issecretvalue(sender) or issecretvalue(kind) or issecretvalue(from)) then return end
  if ev=="CHAT_MSG_ADDON" then
   if active() and msg==prefix and kind=="WHISPER" then net:receive(key(from),sender) end
   return
  end
  local base=select(9,...)
- if not base or base:lower()~=channel:lower() then return end
+ if (issecretvalue and issecretvalue(base)) or not base or base:lower()~=channel:lower() then return end
  local name=key(sender)
  if not name or name:find("[%p%s%c%d]") then return end
  local tag=msg:match("^OnyBoard schedule sync requested %[OB5 (%d+)%]$")

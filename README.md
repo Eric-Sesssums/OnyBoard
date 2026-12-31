@@ -1,6 +1,6 @@
 # OnyBoard
 
-**0.5.3 beta · WoW Forever 1.60.1**
+**0.6.0 beta · WoW Forever 1.60.1**
 
 Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction. Install the OnyBoard folder under Interface/AddOns, replacing the previous folder while WoW is closed. Restart and enable it. Use the same version across your group to see dated plans.
 
@@ -14,22 +14,26 @@ Coordinate Onyxia and Blackwing Lair head turn-ins with players on your faction.
 
 ## Schedule a real drop
 
-1. Open /onyb and click Enable to opt in on this character. If channel joining fails, type /join OnyBoard. Click Find peers to post one visible discovery request. Other participating 0.5 clients can reply through addon whispers.
+1. Open /onyb. Sharing starts automatically unless previously disabled. If disconnected, type /join OnyBoard. If no peers appear, click Find peers to post one visible request in OnyBoard.
 2. Carry a head in your bags or have its qualifying follow-up quest. After combat, a prompt asks when you plan to drop it. Decide later dismisses the prompt. Use Plan Ony or Plan BWL to return. The addon never turns in a quest.
 3. Select a day up to 30 days ahead. Scroll over the hour or minute, or use + and -. Click AM or PM to switch. +5 min and +15 min count from now. Check the realm and local times and click Post drop. The timestamp counts down to one instant. Verify the time across daylight saving changes.
 4. Check the board for your entry. Reposting replaces your plan for that boss. Cancel Ony and Cancel BWL work independently. Cancel early turn-ins manually. Allow a few seconds between posts.
 
 ## Minimap
 
-Left-click the dragon clock to open the board. Right-click for settings. Drag to move. Hover for the next plan and recent buff. The movable timer appears 15 minutes before a plan. The icon glows for the last five minutes. Alerts run at 15, 5 and 1 minute and at the scheduled time. Use /onyb settings, /onyb minimap or /onyb reset to manage display preferences.
+Left-click the dragon clock to open the board. Right-click for settings. Drag to move. Hover for the next plan and recent buff. The movable timer appears 15 minutes before a plan. The icon glows for the last five minutes. By default alerts run at 15, 5 and 1 minute and at the scheduled time. Use /onyb settings, /onyb minimap or /onyb reset to manage display preferences.
 
 ## Sharing and limits
 
-The addon starts in local mode. Enable turns on receiving, sharing and relaying schedules for this character. Stop clears peer connections and the outgoing queue. This leaves your local schedule intact. Use /leave OnyBoard to leave the chat channel. Cancel any active plans before disconnecting if you no longer intend to drop.
+Open Settings on the board or type /onyb settings. Choose sound, chat, on-screen messages and unscheduled alerts separately. Alerts is the master switch for reminders and local drop alerts. Countdown controls the movable banner separately. Pick any combination of 60, 30, 15, 10, 5, 3 and 1 minute, 30 seconds, 10 seconds and drop time. Earlier warnings do not extend the 15-minute banner.
+
+Sharing uses the custom OnyBoard channel. Stop disables sharing and clears pending exchanges for this character. It preserves saved plans and channel membership. Stop before typing /leave OnyBoard to prevent automatic reconnection. Cancel your plans first if needed. Join on login, Auto reconnect and Auto sync default to on. WoW may restore previous channel membership independently. Auto sync controls outgoing discovery and periodic polling. With sharing enabled you still receive posted plans and answer requests.
+
+On login or after a disconnect, the addon tries to join outside combat, backing off to five minutes between failures. Automatic discovery samples the channel roster and sends an addon whisper to one candidate at a time. This needs a readable roster and a compatible peer running 0.6.0 or later. When no peers are detected it retries every 1–2 minutes. If the client restricts the roster, use Find peers. This manual option also supports 0.5 peers. WoW may display channel notices.
 
 Only clicks on Find peers, Post drop or a cancellation button send visible channel messages. Find peers is limited to once a minute. Peer discovery resets on reload or login. If no peers appear, check the channel and try again later. The count shows recent contacts. It is not a live server population.
 
-Connected clients check one peer at randomized 5–10 minute intervals, using addon whispers. Each exchange compares one small page of character names, bosses, revision times and cancellation flags. Only missing or newer details are requested. The queue sends at most one addon packet every two seconds. Larger schedules may need multiple exchanges. No external service is used.
+Connected clients check one peer at randomized 5–10 minute intervals, using addon whispers. Each exchange compares one small page of character names, bosses, revision times and cancellation flags. Only missing or newer details are requested. The queue sends at most one addon packet every two seconds. The board shows recent contacts and time since the last incoming inventory sync. Larger schedules may need multiple exchanges. No external service is used.
 
 The local schedule is shared across characters on this account, realm and faction. Log into each existing character to migrate its former schedule. Head prompts, preferences and local buff history remain per character. Only schedule information is exchanged. A plan is identified by its realm, faction, character and boss. Newer revisions replace older versions. Cancellation records expire after 31 days. An asterisk marks a community copy. Relays may be stale or inaccurate. A peer cannot independently check inventory or guarantee that a reported plan is authentic. New players need an online peer with a copy. Use the same version to exchange cancellations.
 

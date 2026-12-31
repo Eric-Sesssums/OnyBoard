@@ -108,6 +108,13 @@ function B.network(s,me,active,transport)
  function net:discover(tag)
   self.window={tag=tag,untilTime=GetTime()+14,chosen=false}
  end
+ function net:probe(n)
+  if not active() or not valid(n) or n==me then return end
+  local tag=tostring(math.random(100000,999999))
+  self:discover(tag)
+  self.window.target=n
+  enqueue(n,"P "..tag)
+ end
  function net:answer(n,tag,population)
   local now=GetTime()
   if not active() or not valid(n) or n==me or now<offerAt or #tag>10 then return end
@@ -135,12 +142,16 @@ function B.network(s,me,active,transport)
  end
  function net:receive(n,msg)
   if not active() or n==me or not valid(n) or type(msg)~="string" or #msg>232 then return end
-  local op,tag,body=msg:match("^([HQIRD]) (%d+)%s?(.*)$")
+  local op,tag,body=msg:match("^([PHQIRD]) (%d+)%s?(.*)$")
   if not tag or #tag>10 then return end
   local now=GetTime()
+  if op=="P" then
+   if body=="" then self:answer(n,tag,1) end
+   return
+  end
   if op=="H" then
    local w=self.window
-   if w and w.tag==tag and w.untilTime>=now then
+   if w and (not w.target or w.target==n) and w.tag==tag and w.untilTime>=now then
     remember(n)
     if not w.chosen then w.chosen=self:poll(n) end
    end
@@ -206,7 +217,7 @@ function B.network(s,me,active,transport)
   remember(n)
  end
  local nextPacket=0
- function net:tick()
+ function net:tick(auto)
   if not active() then self:stop() return end
   local now=GetTime()
   for n,t in pairs(invited) do if t<now then invited[n]=nil end end
@@ -216,7 +227,7 @@ function B.network(s,me,active,transport)
    end
   end
   for n,o in pairs(self.offers) do if o.expires<now then self.offers[n]=nil end end
-  if now>=self.nextPoll and (not self.window or now>self.window.untilTime) then self:choose() end
+  if auto~=false and now>=self.nextPoll and (not self.window or now>self.window.untilTime) then self:choose() end
   if now<nextPacket then return end
   for i,item in ipairs(self.queue) do
    if item.at<=now then
@@ -232,8 +243,7 @@ function B.network(s,me,active,transport)
  function net:status()
   local now=GetTime()
   local last=self.last and math.floor((now-self.last)/60).."m ago" or "none"
-  local nextCheck=self.nextPoll>now and math.ceil((self.nextPoll-now)/60).."m" or "waiting"
-  return ("Peers %d   /   Last sync %s   /   Next %s"):format(size(self.peers),last,nextCheck)
+  return ("|cff67df9bOnline|r   /   Peers %d   /   Sync %s"):format(size(self.peers),last)
  end
  return net
 end

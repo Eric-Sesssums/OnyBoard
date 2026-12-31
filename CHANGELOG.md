@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 Beta — Automatic sharing and customizable reminders
+
+- Automatically attempts to join OnyBoard at login and reconnect after disconnects. Existing opt-outs are preserved.
+- Looks for peers through addon whispers when the channel roster is available. Automatic discovery posts no ordinary chat messages.
+- Keeps Find peers as a manual fallback that posts one visible request in OnyBoard.
+- Shows connection status, recent peers and last sync on the board. Removed the login chat reminder.
+- Adds separate controls for sound, chat, on-screen messages, unscheduled drops and the countdown banner.
+- Choose reminders at 60, 30, 15, 10, 5, 3 or 1 minute, 30 or 10 seconds, and drop time.
+- Open /onyb settings to customize alerts, auto-join, reconnect and sync. Stop disables sharing for this character.
+
+Beta note: Automatic discovery depends on the client exposing the channel roster. If needed, use /join OnyBoard and click Find peers.
+
 ## 0.5.3 beta — Notification controls
 
 - Dismiss the current banner with X, right-click or `/onyb dismiss` without disabling future alerts.
