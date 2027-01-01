@@ -65,7 +65,19 @@ local function candidate(channel,me,key)
 end
 
 function B.background(db,net,channel,me,key,id,active)
- local nextJoin,delay,wasJoined,attempted=GetTime()+4,10,false,false
+ -- PLAYER_LOGIN can precede a long loading screen. Give WoW time to
+ -- restore its channels after the first world entry, including on reload.
+ local readyAt=GetTime()+20
+ local nextJoin,delay,wasJoined,attempted=readyAt,10,false,false
+ if CreateFrame then
+  local startup=CreateFrame("Frame")
+  startup:RegisterEvent("PLAYER_ENTERING_WORLD")
+  startup:SetScript("OnEvent",function(self)
+   self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+   readyAt=GetTime()+20
+   nextJoin=math.max(nextJoin,readyAt)
+  end)
+ end
  local nextProbe=0
  local function join()
   local api=C_ChatInfo or {}
@@ -108,7 +120,7 @@ function B.background(db,net,channel,me,key,id,active)
   if id()==0 then
    if wasJoined then
     net:stop()
-    wasJoined,attempted,nextJoin=false,true,now+5
+    wasJoined,attempted,nextJoin=false,true,math.max(readyAt,now+5)
    end
    if now>=nextJoin and not InCombatLockdown() and
      ((not attempted and not db.noJoin) or (attempted and not db.noReconnect)) then join() end
