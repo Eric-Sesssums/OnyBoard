@@ -131,7 +131,7 @@ local feedback=label(20,383,"","GameFontHighlightSmall")
 local function id() return GetChannelName(channel) or 0 end
 local function stamp() return GetServerTime() end
 local join,request,alerts
-local function online() return db and db.networkEnabled and id()>1 end
+local function online() return db and db.networkEnabled and B.channelAllowed(id()) end
 local function active() return online() and registered end
 local function draw()
  if not db or not f:IsShown() then return end

@@ -84,8 +84,11 @@ function GetGameTime() return 23,50 end
 function UnitName() return "Eric" end
 function UnitFactionGroup() return "Alliance" end
 function GetChannelName(channel)
- if channel==1 then return 1,"General" end
- return 4,"OnyBoard"
+ if type(channel)=="number" then
+  if channel<=6 then return channel,"Existing channel "..channel end
+  return 0
+ end
+ return 7,"OnyBoard"
 end
 function GetNormalizedRealmName() return "Test" end
 assert(loadfile("OnyBoard/Watch.lua"))("OnyBoard",B)
@@ -394,7 +397,7 @@ local opts={}
 B.initPreferences(opts)
 C_ChatInfo.JoinTemporaryChannel=function(name)
  attempts=attempts+1
- if attempts>1 and name=="OnyBoard" then ch=6 end
+ if attempts>1 and name=="OnyBoard" then ch=7 end
 end
 function GetNumDisplayChannels() return 2 end
 function GetChannelDisplayInfo(i) return i==1 and "Trade" or "OnyBoard",false,false,6,2 end
@@ -512,7 +515,7 @@ local rosterPrefs={}
 B.initPreferences(rosterPrefs)
 C_ChatInfo.GetChannelRosterInfo=function(_,j) return j==1 and "Roster Tester" or "April Lightborn" end
 local discover=B.background(rosterPrefs,rosterClient.net,"OnyBoard","Roster Tester",function(n) return n end,
- function() return 6 end,function() return true end)
+ function() return 7 end,function() return true end)
 for i=1,30 do tick=tick+1 discover() april.net:tick(false) end
 assert(rosterClient.net.peers["April Lightborn"] and rosterClient.net.last)
 print("Forever spaced names: manual discovery, addon replies, automatic discovery, plans, relay, cancellations, migration and invalid-name rejection PASS")
@@ -520,15 +523,20 @@ print("Forever spaced names: manual discovery, addon replies, automatic discover
 -- Channel numbers are assigned by WoW, not by elapsed startup time.
 do
  local oldName,oldJoin,oldLeave=GetChannelName,C_ChatInfo.JoinTemporaryChannel,C_ChatInfo.LeaveChannelByName
- local occupied,assigned,joins,leaves=false,0,0,0
+ local slots,assigned,joins,leaves={},0,0,0
+ local labels={"General","Trade","LocalDefense","LookingForGroup"}
  function GetChannelName(number)
-  assert(number==1)
-  if assigned==1 then return 1,"OnyBoard" end
-  return occupied and 1 or 0,occupied and "General" or nil
+  assert(type(number)=="number")
+  if assigned==number then return assigned,"OnyBoard" end
+  return slots[number] and number or 0,slots[number]
  end
  C_ChatInfo.JoinTemporaryChannel=function(name)
-  assert(name=="OnyBoard" and occupied)
-  joins=joins+1 assigned=6
+  assert(name=="OnyBoard")
+  for i=1,4 do assert(slots[i]==labels[i]) end
+  joins=joins+1
+  assigned=1
+  while slots[assigned] do assigned=assigned+1 end
+  assert(assigned>=5)
  end
  C_ChatInfo.LeaveChannelByName=function(name)
   assert(name=="OnyBoard")
@@ -536,33 +544,59 @@ do
  end
  local prefs={}
  B.initPreferences(prefs)
- local stopped=0
- local fake={peers={},stop=function() stopped=stopped+1 end,tick=noop,status=function() return "Online" end,probe=noop}
+ local stopped,ticks=0,0
+ local fake={peers={},stop=function() stopped=stopped+1 end,tick=function() ticks=ticks+1 end,status=function() return "Online" end,probe=noop}
  local guard=B.background(prefs,fake,"OnyBoard","Test Player",function(n) return n end,
-  function() return assigned end,function() return assigned>0 end)
+  function() return assigned end,function() return B.channelAllowed(assigned) end)
  local function step(n) for i=1,n do tick=tick+1 guard() end end
  step(120)
- assert(joins==0 and B.networkStatus():find("Join General",1,true))
- B.sharing(true) assert(joins==0) -- Manual Enable cannot take vacant /1.
- occupied=true step(1) assert(joins==1 and assigned==6)
- assigned,occupied=0,false step(120) assert(joins==1 and stopped>0)
- occupied=true step(1) assert(joins==2) -- Reconnect waits for occupied /1.
- assigned,occupied=1,false step(1)
- assert(leaves==1 and assigned==0) -- Restored /1 membership is released.
- step(30) assert(joins==2)
- occupied=true step(1) assert(joins==3 and assigned==6)
- assigned,occupied=0,false
- B.sharing(false) B.sharing(true) assert(joins==3)
+ assert(joins==0 and B.networkStatus():find("Preserving normal chat",1,true))
+ B.sharing(true) assert(joins==0)
+ for i=1,3 do slots[i]=labels[i] end
+ step(60) B.sharing(true) assert(joins==0) -- /4 is also protected.
+ slots[4]=labels[4] step(1) assert(joins==1 and assigned==5)
+ -- Losing /2 does not interrupt an existing safe connection on /5.
+ slots[2]=nil step(3) assert(assigned==5 and leaves==0)
+ assigned=0 step(120) assert(joins==1 and stopped>0)
+ slots[2]=labels[2] step(1) assert(joins==2 and assigned==5)
+ -- Restored memberships on any protected slot are released, never reordered.
+ prefs.networkEnabled=false
+ for slot=1,4 do
+  assigned=slot slots[slot]=nil
+  local before=leaves
+  step(11) assert(leaves==before+1 and assigned==0)
+  slots[slot]=labels[slot]
+ end
+ -- Safe existing channels are kept even above /9; no fixed /7-/9 gate.
+ prefs.networkEnabled=true
+ for _,slot in ipairs({5,6,7,8,9,10}) do
+  local before=leaves
+  assigned=slot step(2)
+  assert(assigned==slot and leaves==before and B.networkStatus()=="Online")
+ end
+ assigned=0
+ slots[5],slots[6]="Other channel A","Other channel B"
+ B.sharing(true) assert(joins==3 and assigned==7)
+ for i=1,4 do assert(slots[i]==labels[i]) end
+ assert(slots[5]=="Other channel A" and slots[6]=="Other channel B")
+ assigned=0
  local savedName=GetChannelName
  GetChannelName=nil step(30) B.sharing(true) assert(joins==3)
  GetChannelName=savedName
- occupied=true combat=true B.sharing(true) step(25) assert(joins==3)
- combat=false step(1) assert(joins==4)
- prefs.networkEnabled=false assigned,occupied=1,false step(1)
- assert(leaves==2 and assigned==0) -- Even a disabled addon's restored membership cannot stay on /1.
- -- If the leave API fails, retry at most once every 10 seconds.
+ combat=true B.sharing(true) step(25) assert(joins==3)
+ combat=false step(1) assert(joins==4 and assigned==7)
+ -- If leaving fails, traffic stays paused and retries are throttled.
  C_ChatInfo.LeaveChannelByName=function(name) assert(name=="OnyBoard") leaves=leaves+1 end
- assigned=1 step(30) assert(leaves<=5 and assigned==1)
+ assigned=2
+ local beforeLeaves,beforeTicks=leaves,ticks
+ step(30)
+ assert(leaves-beforeLeaves<=3 and leaves>beforeLeaves and ticks==beforeTicks)
+ assert(B.networkStatus():find("protect /1-/4",1,true))
+ for i=1,4 do assert(slots[i]==labels[i]) end
+ -- Closed API failures cannot trigger a join or alter another channel.
+ assigned=0
+ GetChannelName=function() error("unavailable") end
+ B.sharing(true) step(30) assert(joins==4)
  GetChannelName,C_ChatInfo.JoinTemporaryChannel,C_ChatInfo.LeaveChannelByName=oldName,oldJoin,oldLeave
- print("channel /1 guard: startup, manual Enable, reconnect, restored membership, missing API, combat and leave throttling PASS")
+ print("channel /1-/4 protection: startup, manual Enable, reconnect, restored membership, safe /5+ connections, unrelated channels, combat and failed APIs PASS")
 end

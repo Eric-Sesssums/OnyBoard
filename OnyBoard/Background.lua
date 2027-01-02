@@ -79,18 +79,26 @@ function B.background(db,net,channel,me,key,id,active)
   end)
  end
  local nextProbe=0
- -- A timer cannot reserve a channel number. Never request a join while /1
- -- is vacant, even from Enable or a reconnect. Do not join/reorder General.
- local function firstSlotReady()
-  if type(GetChannelName)~="function" then return false end
-  local ok,number,name=pcall(GetChannelName,1)
-  if not ok then return false end
-  if issecretvalue and (issecretvalue(number) or issecretvalue(name)) then return false end
-  return number==1 and type(name)=="string" and name~="" and name:lower()~=channel:lower()
+ -- WoW assigns the first free local slot; addons cannot request /7 directly.
+ -- Protect /1-/4 without imposing an upper limit on existing safe channels.
+ -- Never create filler channels, reorder channels or leave anyone else's.
+ local function normalChannelsReady()
+  local unavailable="Waiting: cannot verify normal chat slots."
+  if type(GetChannelName)~="function" then return false,unavailable end
+  for slot=1,4 do
+   local ok,number,name=pcall(GetChannelName,slot)
+   if not ok then return false,unavailable end
+   if issecretvalue and (issecretvalue(number) or issecretvalue(name)) then return false,unavailable end
+   local empty=number==0 or number==nil
+   if empty then return false,"Waiting: /1-/4 not ready. Preserving normal chat slots." end
+   if number~=slot or type(name)~="string" or name=="" or name:lower()==channel:lower() then return false,unavailable end
+  end
+  return true
  end
  local nextLeave=0
- local function releaseFirstSlot()
-  if id()~=1 then return false end
+ local function releaseUnsafeSlot()
+  local number=id()
+  if number==0 or B.channelAllowed(number) then return false end
   net:stop()
   wasJoined,attempted=false,true
   local now=GetTime()
@@ -105,7 +113,7 @@ function B.background(db,net,channel,me,key,id,active)
   return true
  end
  local function join()
-  if not firstSlotReady() then return end
+  if not normalChannelsReady() then return end
   local api=C_ChatInfo or {}
   local fn=api.JoinTemporaryChannel or JoinTemporaryChannel or api.JoinPermanentChannel or JoinPermanentChannel
   if fn then pcall(fn,channel,nil,nil,false) end
@@ -117,16 +125,17 @@ function B.background(db,net,channel,me,key,id,active)
   db.networkEnabled=on
   net:stop()
   wasJoined,attempted,delay,nextProbe=false,false,10,0
-  if releaseFirstSlot() then return end
+  if releaseUnsafeSlot() then return end
   if on and id()==0 and not InCombatLockdown() then join() end
  end
  local nextCount,members=0
  function B.networkStatus(summary)
-  if id()==1 then return "Paused: OnyBoard is /1. Restore General first." end
+  if id()~=0 and not B.channelAllowed(id()) then return "Paused: leaving OnyBoard to protect /1-/4." end
   if not db.networkEnabled then return "Local only" end
   if id()==0 then
    nextCount,members=0,nil
-   if not firstSlotReady() then return "Waiting for /1. Join General first, then Enable." end
+   local ready,reason=normalChannelsReady()
+   if not ready then return reason end
    if (attempted and not db.noReconnect) or (not attempted and not db.noJoin) then
     return "Retry in "..math.max(0,math.ceil(nextJoin-GetTime())).."s"
    end
@@ -144,7 +153,7 @@ function B.background(db,net,channel,me,key,id,active)
   return net:status()
  end
  return function()
-  if releaseFirstSlot() then return end
+  if releaseUnsafeSlot() then return end
   if not db.networkEnabled then return end
   local now=GetTime()
   if id()==0 then

@@ -1,4 +1,8 @@
 local _, B = ...
+function B.channelAllowed(number)
+ if issecretvalue and issecretvalue(number) then return false end
+ return type(number)=="number" and number>=5 and number%1==0
+end
 -- Forever supports multi-word character names. Keep wire delimiters and
 -- control characters forbidden, while preserving ordinary internal spaces.
 function B.validName(n)

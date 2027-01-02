@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.9 Live — Protect Normal Chat Channels
+
+- Protect local channel slots /1 through /4 during automatic joins, reconnects and manual Enable.
+- Only request a join when all four protected slots are occupied, so the first available slot is /5 or higher.
+- Keep existing OnyBoard connections on /5 or higher, including /7, /8 and /9. No fixed upper limit is imposed.
+- Pause sharing and leave only OnyBoard if WoW restores its membership in /1 through /4. Retry failed leaves outside combat without sending sync traffic from a protected slot.
+- Never create filler channels, join General or Trade, swap channel numbers, or leave unrelated channels.
+- Keep the circular artwork, AddOns-list icon and multi-word player-name syncing.
+
+Important: WoW assigns channel numbers locally. All players use the named OnyBoard channel even when its number differs. If any of /1 through /4 is empty, new joins wait and sharing stays offline until the protected slots are occupied. An existing safe connection stays online if a lower slot later becomes empty. This prevents OnyBoard from filling that gap; it does not reserve or repair other channels' numbers.
+
+Older installed copies cannot be changed remotely. Each player must install this update and restart WoW to receive the protection. The addon cannot control another addon or a manual /join command.
+
+Validated with simulated WoW APIs for startup, manual Enable, reconnects, protected-slot restoration, safe higher-slot connections, untouched unrelated channels, combat, API failures, schedules and syncing. Live-client confirmation is still needed.
+
 ## 0.6.8 Live — AddOn List Presentation
 
 - Add the bundled dragon-clock icon to WoW's AddOns list, replacing the default question mark.

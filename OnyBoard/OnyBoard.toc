@@ -2,7 +2,7 @@
 ## Title: OnyBoard
 ## Notes: Community scheduling, countdowns and alerts for Onyxia and Nefarian world buffs. /onyb
 ## Author: breadncrackers
-## Version: 0.6.8 Live
+## Version: 0.6.9 Live
 ## IconTexture: Interface\AddOns\OnyBoard\EmblemRound.tga
 ## SavedVariables: OnyBoardAccount
 ## SavedVariablesPerCharacter: OnyBoardDB
