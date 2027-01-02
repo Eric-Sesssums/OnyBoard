@@ -37,18 +37,10 @@ function B.startWidgets(db,board,draw)
  halo:SetSize(42,42)
  halo:SetPoint("CENTER")
  local logo=pin:CreateTexture(nil,"ARTWORK")
- logo:SetTexture(art)
+ -- Alpha is baked into this bundled texture: no client mask asset required.
+ logo:SetTexture("Interface/AddOns/OnyBoard/EmblemRound")
  logo:SetSize(22,22)
  logo:SetPoint("CENTER",1,0)
- -- Clip only this copy of the emblem. The timer uses the original texture.
- if pin.CreateMaskTexture and logo.AddMaskTexture then
-  local mask=pin:CreateMaskTexture()
-  mask:SetTexture("Interface/CharacterFrame/TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
-  mask:SetAllPoints(logo)
-  logo:AddMaskTexture(mask)
- else
-  logo:SetSize(15,15)
- end
  local rim=pin:CreateTexture(nil,"OVERLAY")
  rim:SetTexture("Interface/Minimap/MiniMap-TrackingBorder")
  rim:SetSize(53,53)

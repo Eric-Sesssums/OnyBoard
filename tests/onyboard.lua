@@ -55,9 +55,17 @@ function CreateFrame(kind,name,...)
  function t:GetHeight() return 140 end
  function t:GetFrameLevel() return 1 end
  function t:GetEffectiveScale() return 1 end
- function t:CreateTexture() return CreateFrame("texture") end
- function t:CreateMaskTexture() return CreateFrame("mask") end
- function t:AddMaskTexture(mask) objects.attachedMask=mask end
+ function t:CreateTexture()
+  local texture=CreateFrame("texture")
+  function texture:SetTexture(path)
+   self.path=path
+   if path=="Interface/AddOns/OnyBoard/EmblemRound" then objects.roundLogo=self end
+  end
+  function texture:SetSize(w,h) self.width,self.height=w,h end
+  return texture
+ end
+ function t:CreateMaskTexture() error("Minimap artwork must not depend on client masks") end
+ function t:AddMaskTexture() error("Minimap artwork must use its own alpha channel") end
  return t
 end
 Minimap=CreateFrame("map")
@@ -75,7 +83,10 @@ function GetServerTime() return now end
 function GetGameTime() return 23,50 end
 function UnitName() return "Eric" end
 function UnitFactionGroup() return "Alliance" end
-function GetChannelName() return 4 end
+function GetChannelName(channel)
+ if channel==1 then return 1,"General" end
+ return 4,"OnyBoard"
+end
 function GetNormalizedRealmName() return "Test" end
 assert(loadfile("OnyBoard/Watch.lua"))("OnyBoard",B)
 local aura
@@ -95,7 +106,13 @@ local filters={}
 function ChatFrame_AddMessageEventFilter(event,fn) filters[event]=fn end
 assert(loadfile("OnyBoard/Main.lua"))("OnyBoard",B)
 local bus=bus
+local makeNetwork,mainNet=B.network
+function B.network(...)
+ mainNet=makeNetwork(...)
+ return mainNet
+end
 bus:OnEvent("PLAYER_LOGIN")
+B.network=makeNetwork
 SlashCmdList.ONYBOARD("")
 for _,event in ipairs({"CHAT_MSG_CHANNEL_JOIN","CHAT_MSG_CHANNEL_LEAVE"}) do
  local function hidden(display,base)
@@ -188,7 +205,7 @@ pin:OnClick("RightButton") assert(opts.shown)
 pin:OnClick("LeftButton") assert(objects.OnyBoardPanel.shown)
 pin:OnDragStart() pin:OnUpdate() pin:OnDragStop()
 assert(math.abs(OnyBoardDB.angle-math.pi/2)<0.01)
-assert(objects.attachedMask)
+assert(objects.roundLogo and objects.roundLogo.width==22 and objects.roundLogo.height==22)
 do
  local cursor=GetCursorPosition
  local px,py
@@ -211,7 +228,7 @@ do
  GetCursorPosition=cursor
  B.refreshWidgets()
  assert(math.abs(px*px+py*py-4900)<.01 and OnyBoardDB.angle==saved)
- print("mask attachment, scaled drag, square edge and resize PASS")
+ print("bundled round icon, scaled drag, square edge and resize PASS")
 end
 cmd("minimap") assert(not pin.shown)
 cmd("reset") assert(pin.shown and not OnyBoardDB.angle)
@@ -391,7 +408,8 @@ local function advance(n)
  for i=1,n do tick=tick+1 bg() host.net:tick() end
 end
 local initial=posted
-advance(12) assert(attempts==1)
+advance(19) assert(attempts==0)
+advance(1) assert(attempts==1)
 advance(40) assert(attempts==2 and peer.s.entries.Host and peer.net.last and posted==initial)
 assert(B.networkStatus(3):find("In channel: 2   /   Upcoming: 3",1,true))
 local oldInfo=GetChannelDisplayInfo
@@ -455,3 +473,96 @@ local count=0
 for id in pairs(empty.s.reports) do assert(full.s.reports[id]) count=count+1 end
 assert(count==400,count)
 print("400-report catch-up with concurrent schedule PASS")
+
+-- Forever character names can contain spaces, including both peers and owners.
+local april,lips,relay=client("April Lightborn"),client("Lips Mabroni"),client("Relay Tester")
+local planned=now-now%60+1800
+assert(B.merge(april.s,"April Lightborn","Ony",planned,now,true))
+assert(B.merge(april.s,"April Lightborn","BWL",planned+600,now,true))
+exchange("April Lightborn","Lips Mabroni")
+assert(lips.net.peers["April Lightborn"] and april.net.peers["Lips Mabroni"])
+assert(lips.net.last and lips.s.entries["April Lightborn"].stamp==planned)
+assert(lips.s.entries["April Lightborn [BWL]"].stamp==planned+600)
+exchange("Lips Mabroni","Relay Tester")
+assert(relay.s.entries["April Lightborn"].stamp==planned)
+now=now+1
+assert(B.merge(april.s,"April Lightborn","Ony",0,now,true))
+exchange("April Lightborn","Lips Mabroni")
+exchange("Lips Mabroni","Relay Tester")
+assert(not relay.s.entries["April Lightborn"] and relay.s.entries["April Lightborn [BWL]"])
+local migrated=B.account({},"Realm","Alliance","New Character",{
+ cancelled={["April Lightborn"]=now,["April Lightborn [BWL]"]=now}})
+assert(migrated.cancelled["April Lightborn"]==now)
+assert(migrated.cancelled["April Lightborn [BWL]"]==now)
+for _,bad in ipairs({" Leading","Trailing ","Bad\tName","Bad\nName","Bad,Name","Bad;Name","Bad|Name","Bad[Name]","Name1",string.rep("A",49)}) do
+ assert(not B.merge(april.s,bad,"Ony",planned,now,true),bad)
+end
+mainNet:stop()
+chat("Lips Mabroni-Test","OnyBoard schedule sync requested [OB5 456789]")
+assert(#mainNet.queue==1 and mainNet.queue[1].n=="Lips Mabroni")
+chat("Lips Mabroni",B.encode({raid="Ony",stamp=planned,revision=now}))
+assert(shared.entries["Lips Mabroni"].stamp==planned)
+mainNet:discover("654321")
+bus:OnEvent("CHAT_MSG_ADDON","OnyBoard5","H 654321","WHISPER","Lips Mabroni-Test")
+assert(mainNet.peers["Lips Mabroni"])
+
+-- Automatic roster discovery must accept the same names as manual discovery.
+local rosterClient=client("Roster Tester")
+local rosterPrefs={}
+B.initPreferences(rosterPrefs)
+C_ChatInfo.GetChannelRosterInfo=function(_,j) return j==1 and "Roster Tester" or "April Lightborn" end
+local discover=B.background(rosterPrefs,rosterClient.net,"OnyBoard","Roster Tester",function(n) return n end,
+ function() return 6 end,function() return true end)
+for i=1,30 do tick=tick+1 discover() april.net:tick(false) end
+assert(rosterClient.net.peers["April Lightborn"] and rosterClient.net.last)
+print("Forever spaced names: manual discovery, addon replies, automatic discovery, plans, relay, cancellations, migration and invalid-name rejection PASS")
+
+-- Channel numbers are assigned by WoW, not by elapsed startup time.
+do
+ local oldName,oldJoin,oldLeave=GetChannelName,C_ChatInfo.JoinTemporaryChannel,C_ChatInfo.LeaveChannelByName
+ local occupied,assigned,joins,leaves=false,0,0,0
+ function GetChannelName(number)
+  assert(number==1)
+  if assigned==1 then return 1,"OnyBoard" end
+  return occupied and 1 or 0,occupied and "General" or nil
+ end
+ C_ChatInfo.JoinTemporaryChannel=function(name)
+  assert(name=="OnyBoard" and occupied)
+  joins=joins+1 assigned=6
+ end
+ C_ChatInfo.LeaveChannelByName=function(name)
+  assert(name=="OnyBoard")
+  leaves=leaves+1 assigned=0
+ end
+ local prefs={}
+ B.initPreferences(prefs)
+ local stopped=0
+ local fake={peers={},stop=function() stopped=stopped+1 end,tick=noop,status=function() return "Online" end,probe=noop}
+ local guard=B.background(prefs,fake,"OnyBoard","Test Player",function(n) return n end,
+  function() return assigned end,function() return assigned>0 end)
+ local function step(n) for i=1,n do tick=tick+1 guard() end end
+ step(120)
+ assert(joins==0 and B.networkStatus():find("Join General",1,true))
+ B.sharing(true) assert(joins==0) -- Manual Enable cannot take vacant /1.
+ occupied=true step(1) assert(joins==1 and assigned==6)
+ assigned,occupied=0,false step(120) assert(joins==1 and stopped>0)
+ occupied=true step(1) assert(joins==2) -- Reconnect waits for occupied /1.
+ assigned,occupied=1,false step(1)
+ assert(leaves==1 and assigned==0) -- Restored /1 membership is released.
+ step(30) assert(joins==2)
+ occupied=true step(1) assert(joins==3 and assigned==6)
+ assigned,occupied=0,false
+ B.sharing(false) B.sharing(true) assert(joins==3)
+ local savedName=GetChannelName
+ GetChannelName=nil step(30) B.sharing(true) assert(joins==3)
+ GetChannelName=savedName
+ occupied=true combat=true B.sharing(true) step(25) assert(joins==3)
+ combat=false step(1) assert(joins==4)
+ prefs.networkEnabled=false assigned,occupied=1,false step(1)
+ assert(leaves==2 and assigned==0) -- Even a disabled addon's restored membership cannot stay on /1.
+ -- If the leave API fails, retry at most once every 10 seconds.
+ C_ChatInfo.LeaveChannelByName=function(name) assert(name=="OnyBoard") leaves=leaves+1 end
+ assigned=1 step(30) assert(leaves<=5 and assigned==1)
+ GetChannelName,C_ChatInfo.JoinTemporaryChannel,C_ChatInfo.LeaveChannelByName=oldName,oldJoin,oldLeave
+ print("channel /1 guard: startup, manual Enable, reconnect, restored membership, missing API, combat and leave throttling PASS")
+end

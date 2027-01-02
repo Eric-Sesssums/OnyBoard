@@ -1,4 +1,10 @@
 local _, B = ...
+-- Forever supports multi-word character names. Keep wire delimiters and
+-- control characters forbidden, while preserving ordinary internal spaces.
+function B.validName(n)
+ return type(n)=="string" and #n>0 and #n<=48 and
+  not n:find("[%c%p%d]") and n:sub(1,1)~=" " and n:sub(-1)~=" "
+end
 function B.eligible(horde,count,active,raid)
  if raid=="BWL" then
   if count(horde and 19002 or 19003)>0 then return "Head in bags" end

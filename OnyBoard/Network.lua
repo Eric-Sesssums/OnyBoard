@@ -5,9 +5,7 @@ local function size(t)
  return n
 end
 local ttl=31*86400
-local function valid(n)
- return type(n)=="string" and #n>0 and #n<=48 and not n:find("[%c%s%p%d]")
-end
+local valid=B.validName
 local function owner(key) return (key:gsub(" %[BWL%]$","")) end
 local function revision(s,key)
  return math.max(s.cancelled[key] or 0,s.entries[key] and s.entries[key].revision or 0)
@@ -52,7 +50,7 @@ function B.account(account,realm,faction,me,db)
   if s.entries[k] and s.entries[k].cached then s.entries[k]=nil end
  end
  for k,v in pairs(db.cancelled or {}) do
-  B.merge(s,owner(k),k:find(" ",1,true) and "BWL" or "Ony",0,v,true)
+  B.merge(s,owner(k),k:match(" %[BWL%]$") and "BWL" or "Ony",0,v,true)
  end
  for k,e in pairs(db.entries or {}) do
   B.merge(s,owner(k),e.raid or "Ony",e.stamp,e.revision or math.min(GetServerTime(),e.stamp),not e.cached)

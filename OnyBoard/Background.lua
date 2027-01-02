@@ -59,7 +59,7 @@ local function candidate(channel,me,key)
    local start=math.random(total)
    for j=0,math.min(total,8)-1 do
     local n=key(member(i,(start+j-1)%total+1))
-    if n and n~=me and not n:find("[%p%s%c%d]") and #n<=48 then return n end
+    if n~=me and B.validName(n) then return n end
    end
  end
 end
@@ -79,7 +79,33 @@ function B.background(db,net,channel,me,key,id,active)
   end)
  end
  local nextProbe=0
+ -- A timer cannot reserve a channel number. Never request a join while /1
+ -- is vacant, even from Enable or a reconnect. Do not join/reorder General.
+ local function firstSlotReady()
+  if type(GetChannelName)~="function" then return false end
+  local ok,number,name=pcall(GetChannelName,1)
+  if not ok then return false end
+  if issecretvalue and (issecretvalue(number) or issecretvalue(name)) then return false end
+  return number==1 and type(name)=="string" and name~="" and name:lower()~=channel:lower()
+ end
+ local nextLeave=0
+ local function releaseFirstSlot()
+  if id()~=1 then return false end
+  net:stop()
+  wasJoined,attempted=false,true
+  local now=GetTime()
+  nextJoin=math.max(readyAt,now+5)
+  -- WoW can restore old channel membership without an addon join request.
+  -- Release only our own channel and throttle retries if leaving fails.
+  if now>=nextLeave and not InCombatLockdown() then
+   nextLeave=now+10
+   local fn=(C_ChatInfo or {}).LeaveChannelByName or LeaveChannelByName
+   if fn then pcall(fn,channel) end
+  end
+  return true
+ end
  local function join()
+  if not firstSlotReady() then return end
   local api=C_ChatInfo or {}
   local fn=api.JoinTemporaryChannel or JoinTemporaryChannel or api.JoinPermanentChannel or JoinPermanentChannel
   if fn then pcall(fn,channel,nil,nil,false) end
@@ -91,17 +117,20 @@ function B.background(db,net,channel,me,key,id,active)
   db.networkEnabled=on
   net:stop()
   wasJoined,attempted,delay,nextProbe=false,false,10,0
-  if on and id()==0 then join() end
+  if releaseFirstSlot() then return end
+  if on and id()==0 and not InCombatLockdown() then join() end
  end
  local nextCount,members=0
  function B.networkStatus(summary)
+  if id()==1 then return "Paused: OnyBoard is /1. Restore General first." end
   if not db.networkEnabled then return "Local only" end
   if id()==0 then
    nextCount,members=0,nil
+   if not firstSlotReady() then return "Waiting for /1. Join General first, then Enable." end
    if (attempted and not db.noReconnect) or (not attempted and not db.noJoin) then
-    return "Retry in "..math.max(0,math.ceil(nextJoin-GetTime())).."s  /  /join OnyBoard"
+    return "Retry in "..math.max(0,math.ceil(nextJoin-GetTime())).."s"
    end
-   return "Offline  /  /join OnyBoard"
+   return "Offline  /  Check sharing settings in /onyb"
   end
   if not active() then return "Peer sync unavailable" end
   if summary then
@@ -115,6 +144,7 @@ function B.background(db,net,channel,me,key,id,active)
   return net:status()
  end
  return function()
+  if releaseFirstSlot() then return end
   if not db.networkEnabled then return end
   local now=GetTime()
   if id()==0 then

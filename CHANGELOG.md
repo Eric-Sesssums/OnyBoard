@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.6.8 Live — AddOn List Presentation
+
+- Add the bundled dragon-clock icon to WoW's AddOns list, replacing the default question mark.
+- Add author credit and a clearer addon description.
+- Keep the circular minimap artwork and existing saved settings.
+- Include the 0.6.6 player-name sync fix and 0.6.7 channel /1 protection. This release adds no further channel changes.
+
+Installation: close WoW completely, extract the archive, and replace the OnyBoard folder inside Interface/AddOns. Start WoW again to load the updated addon metadata and artwork. Do not delete your WTF folder or saved settings.
+
+Package contents and automated addon checks passed. In-game appearance still needs confirmation.
+
+## 0.6.7 Live — Channel /1 Protection
+
+- Replace reliance on the startup timer alone with a check that channel /1 is occupied by another channel before OnyBoard requests a join.
+- Apply the check to automatic joins, reconnects and manual Enable.
+- Release OnyBoard's own membership if WoW restores it as /1. Leave other channels and their order alone.
+- Show a waiting status when /1 is empty, rather than repeatedly trying to join.
+- Include the circular minimap icon and multi-word player-name sync fixes.
+
+If General is already out of order: open /onyb, click Stop, then enter /leave OnyBoard, /leave General and /join General separately. Use /chatlist to confirm General is /1 before clicking Enable. This leaves and rejoins General; it does not alter Trade or other channels.
+
+WoW assigns channel numbers. This update prevents addon join requests while /1 is empty and releases restored OnyBoard membership there; it does not reserve or renumber General. If leaving is blocked or fails, the addon retries outside combat.
+
+Validated with simulated WoW APIs for startup, manual Enable, reconnects, restored membership, missing channel APIs, combat and throttled leave retries. Live-client confirmation is still needed.
+
+## 0.6.6 Live — Forever Player Name Sync Fix
+
+- Fix player names containing spaces being rejected during manual peer discovery, automatic discovery, addon replies and schedule sharing.
+- Fix migration of saved Onyxia cancellations for multi-word player names. Only the explicit [BWL] suffix identifies a Nefarian cancellation.
+- Preserve checks that reject control characters, protocol delimiters, digits and names longer than 48 bytes.
+- Include the 0.6.5 circular minimap artwork fix and the 0.6.4 channel startup delay.
+
+Both players should install 0.6.6, restart WoW, and use Find peers once. Allow about 30 seconds for discovery and a small sync. Larger histories can take longer. Peers counts recent recognized addon contacts, not everyone in the channel.
+
+Validated with simulated WoW APIs, including multi-word names, manual and automatic discovery, schedule relay, cancellations and saved-data migration. Live-client confirmation is still needed.
+
+## 0.6.5 Live — Restore round minimap artwork
+
+- Restore the dragon-clock picture inside the minimap button using bundled 32-bit artwork with transparent corners.
+- Remove the client-provided portrait mask introduced in 0.6.2, which can leave the picture invisible on clients where that mask does not render correctly.
+- Keep the original board and countdown artwork, circular border, alert glow and saved minimap position.
+- Include the 0.6.4 channel startup delay.
+
+## 0.6.4 Live — Chat channel timing
+
+- Wait 20 seconds after first world entry before automatically joining OnyBoard, including on UI reload. Reconnects respect the delay; manual Enable remains immediate.
+- WoW assigns channel numbers; this delay cannot reserve General as /1.
+
 ## OnyBoard 0.6.3 Live — Community Drop History
 
 - See the latest Onyxia and Nefarian announcements and browse up to 24 hours of history with Older and Newer.

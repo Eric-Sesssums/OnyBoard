@@ -131,7 +131,7 @@ local feedback=label(20,383,"","GameFontHighlightSmall")
 local function id() return GetChannelName(channel) or 0 end
 local function stamp() return GetServerTime() end
 local join,request,alerts
-local function online() return db and db.networkEnabled and id()>0 end
+local function online() return db and db.networkEnabled and id()>1 end
 local function active() return online() and registered end
 local function draw()
  if not db or not f:IsShown() then return end
@@ -216,7 +216,7 @@ local function draw()
  alerts:SetText(db.mute and "Alerts: off" or "Alerts: on")
 end
 local function send(text)
- if not online() then feedback:SetText("Join the channel first.") return end
+ if not online() then feedback:SetText("Click Enable and check connection status above.") return end
  if GetTime()<nextSend then feedback:SetText("Wait a few seconds and try again.") return end
  local fn=C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
  local ok,result=pcall(fn,text,"CHANNEL",nil,id())
@@ -231,7 +231,7 @@ join=button(302,55,80,"Enable",function()
   feedback:SetText("Sharing stopped. Use /leave OnyBoard to exit the channel.")
  else
   B.sharing(true)
-  feedback:SetText("If no peers appear, use Find peers to post a request.")
+  feedback:SetText("Check connection status above. Once online, use Find peers if needed.")
  end
  draw()
 end)
@@ -340,7 +340,7 @@ events:SetScript("OnEvent",function(_,ev,...)
  local base=select(9,...)
  if (issecretvalue and issecretvalue(base)) or not base or base:lower()~=channel:lower() then return end
  local name=key(sender)
- if not name or name:find("[%p%s%c%d]") then return end
+ if not B.validName(name) then return end
  local tag=msg:match("^OnyBoard schedule sync requested %[OB5 (%d+)%]$")
  if tag then
   local population
